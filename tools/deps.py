@@ -54,9 +54,12 @@ def ensure(*names: str) -> None:
     else:
         cmd = [sys.executable, "-m", "pip", "install", "--disable-pip-version-check", *absent]
         label = " ".join(absent)
-    print(f"== Hiányzó Python-csomag ({', '.join(absent)}), telepítés: {label}", flush=True)
+    sys.path.insert(0, str(ROOT / "narrator"))
+    from i18n import _  # noqa: E402
+    print(_("== Hiányzó Python-csomag ({names}), telepítés: {label}").format(
+        names=", ".join(absent), label=label), flush=True)
     if subprocess.call(cmd) != 0:
-        raise SystemExit("A csomagok telepítése nem sikerült (van internetkapcsolat?).")
+        raise SystemExit(_("A csomagok telepítése nem sikerült (van internetkapcsolat?)."))
     still = missing(absent)
     if still:
-        raise SystemExit("Telepítés után is hiányzik: " + ", ".join(still))
+        raise SystemExit(_("Telepítés után is hiányzik: {names}").format(names=", ".join(still)))

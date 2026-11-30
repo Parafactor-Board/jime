@@ -76,8 +76,8 @@ def data_2d_status(codes: list[str]) -> tuple[str, str]:
 
 
 def data_3d_status(codes: list[str]) -> tuple[str, str]:
-    if not pa.GODOT.is_file():
-        return "error", _("Hiányzik a Godot (.godot-bin)")
+    if not pa.godot_ready():
+        return "warn", _("Nincs Godot. A Játékadatok (3D) letölti ({mb} MB).").format(mb=86)
     done = len(pa.tiles_done(codes))
     if done < len(codes):
         return "warn", _("{done}/{n} lapka kész").format(done=done, n=len(codes))

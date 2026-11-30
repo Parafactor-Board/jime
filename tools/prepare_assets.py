@@ -27,9 +27,12 @@ import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "narrator"))
+from i18n import _  # noqa: E402
 PY = sys.executable
 BASE = Path(os.environ.get("KERET_ROOT") or ROOT.parents[1])   # the launcher root: shared .venv and .godot-bin
 GODOT = BASE / ".godot-bin" / "Godot_v4.7.2-stable_win64_console.exe"
+GODOT_MAIN = GODOT.with_name("Godot_v4.7.2-stable_win64.exe")   # the console exe is a stub that starts this one
 DATA = ROOT / "data"
 TILES = DATA / "tiles"
 MODEL = DATA / "models" / "depth_anything_v2_small.onnx"
@@ -44,7 +47,8 @@ def run(args: list[str], cwd: Path = ROOT) -> str:
     p = subprocess.run(args, cwd=cwd, capture_output=True, text=True, encoding="utf-8", errors="replace")
     out = (p.stdout or "") + (p.stderr or "")
     if p.returncode != 0:
-        raise RuntimeError(f"{' '.join(str(a) for a in args[1:3])}: kilépési kód {p.returncode}\n{out[-800:]}")
+        raise RuntimeError(_("{cmd}: kilépési kód {code}").format(
+            cmd=" ".join(str(a) for a in args[1:3]), code=p.returncode) + "\n" + out[-800:])
     return out
 
 
@@ -99,12 +103,21 @@ def download(url: str, dest: Path, algorithm: str, expected: str) -> None:
     print()
     if digest.hexdigest() != expected:
         part.unlink()
-        raise RuntimeError(f"a letöltött fájl ellenőrzőösszege nem egyezik: {url}")
+        raise RuntimeError(_("a letöltött fájl ellenőrzőösszege nem egyezik: {url}").format(url=url))
     part.replace(dest)
 
 
 def download_model() -> None:
     download(MODEL_URL, MODEL, "sha256", MODEL_SHA256)
+
+
+def godot_ready() -> bool:
+    """Both exes. The console file is a small stub; alone it exits because the real exe next to it is missing,
+    and Windows reports that as 'the system cannot find the file'."""
+    try:
+        return GODOT.is_file() and GODOT_MAIN.is_file() and GODOT_MAIN.stat().st_size > 1_000_000
+    except OSError:
+        return False
 
 
 def download_godot() -> None:
@@ -123,7 +136,7 @@ def download_godot() -> None:
                         while chunk := src.read(1 << 20):
                             out.write(chunk)
     if not GODOT.is_file():
-        raise RuntimeError(f"a Godot zip-ben nincs {GODOT.name}")
+        raise RuntimeError(_("a Godot zip-ben nincs {name}").format(name=GODOT.name))
 
 
 def main() -> int:
@@ -137,78 +150,87 @@ def main() -> int:
     codes = args.codes or tile_codes()
     errors = []
 
-    print("== Játékadatok előkészítése (" + ("2D" if args.only_2d else "2D és 3D") + ", a telepített játékból)")
+    print(_("== Játékadatok előkészítése (2D, a telepített játékból)") if args.only_2d
+          else _("== Játékadatok előkészítése (2D és 3D, a telepített játékból)"))
     sys.path.insert(0, str(ROOT / "tools"))
     from deps import ensure
     try:
         ensure("UnityPy", "numpy", "Pillow", "onnxruntime")
     except SystemExit as e:
         errors.append(str(e))
-        print(f"  HIBA – {e}")
+        print(f"  {_('HIBA')} – {e}")
         return finish(errors, args.no_pause)
-    if not args.only_2d and not GODOT.is_file():
-        print(f"== Godot 4.7.2 letöltése (86 MB) ide: {GODOT.parent}")
+    godot_ok = godot_ready()
+    if not args.only_2d and not godot_ok:
+        print(_("== Godot 4.7.2 letöltése ({mb} MB) ide: {path}").format(mb=86, path=GODOT.parent), flush=True)
         try:
             download_godot()
         except (OSError, RuntimeError) as e:
             errors.append(f"Godot: {e}")
-            print(f"  HIBA – {e}")
+            print(f"  {_('HIBA')} – {e}")
+        godot_ok = godot_ready()
+        if not godot_ok and not any(err.startswith("Godot:") for err in errors):
+            errors.append("Godot: " + _("kihagyva, nincs Godot"))
     for name, part, needed, cmd in game_steps(codes, args.force):
         if args.only_2d and part != "2d":
             continue
         if not needed:
-            print(f"  {name}: megvan")
+            print(f"  {_(name)}: {_('megvan')}")
             continue
-        print(f"  {name}…", flush=True)
+        if part == "3d" and cmd and Path(cmd[0]).name.startswith("Godot_") and not godot_ok:
+            print(f"  {_(name)}: {_('kihagyva, nincs Godot')}", flush=True)
+            continue
+        print(f"  {_(name)}…", flush=True)
         try:
             run(cmd)
         except (RuntimeError, OSError) as e:
-            errors.append(f"{name}: {e}")
-            print(f"  {name}: HIBA – {e}")
+            errors.append(f"{_(name)}: {e}")
+            print(f"  {_(name)}: {_('HIBA')} – {e}")
             if name == "lapképek":   # without the tile art nothing below can be made
                 return finish(errors, args.no_pause)
     if args.only_2d:
         return finish(errors, args.no_pause)
 
     if not MODEL.is_file():
-        print("== Mélységbecslő modell letöltése (99 MB)")
+        print(_("== Mélységbecslő modell letöltése ({mb} MB)").format(mb=99))
         try:
             download_model()
         except (OSError, RuntimeError) as e:
-            errors.append(f"modell: {e}")
-            print(f"  HIBA – {e}")
+            errors.append(f"{_('mélységbecslő modell')}: {e}")
+            print(f"  {_('HIBA')} – {e}")
 
     done = set(tiles_done(codes))
     todo = [c for c in codes if args.force or c not in done]
-    print(f"== Lapok: {len(codes) - len(todo)} kész, {len(todo)} van hátra")
+    print(_("== Lapok: {done} kész, {left} van hátra").format(done=len(codes) - len(todo), left=len(todo)))
     started = time.time()
     for i, code in enumerate(todo, 1):
         t = time.time()
         try:
             if not (TILES / f"Tile{code}.png").is_file():
-                raise RuntimeError("nincs lapkép")
+                raise RuntimeError(_("nincs lapkép"))
             for name, out, cmd in tile_steps(code, args.force):
                 if args.force or not out.is_file():
                     if name == "dombormű" and not MODEL.is_file():
-                        raise RuntimeError("nincs mélységbecslő modell")
+                        raise RuntimeError(_("nincs mélységbecslő modell"))
                     run(cmd)
             left = (time.time() - started) / i * (len(todo) - i)
-            print(f"  [{i}/{len(todo)}] {code}: kész, {time.time() - t:.0f} s (hátra kb. {left / 60:.0f} perc)", flush=True)
+            print(f"  [{i}/{len(todo)}] {code}: " + _("kész, {sec} s (hátra kb. {min} perc)").format(
+                sec=f"{time.time() - t:.0f}", min=f"{left / 60:.0f}"), flush=True)
         except (RuntimeError, OSError) as e:
             errors.append(f"{code}: {e}")
-            print(f"  [{i}/{len(todo)}] {code}: HIBA – {str(e).splitlines()[0]}", flush=True)
+            print(f"  [{i}/{len(todo)}] {code}: {_('HIBA')} – {str(e).splitlines()[0]}", flush=True)
     return finish(errors, args.no_pause)
 
 
 def finish(errors: list[str], no_pause: bool) -> int:
     if errors:
-        print(f"\n{len(errors)} hiba:")
+        print("\n" + _("{n} hiba:").format(n=len(errors)))
         for e in errors:
             print("  - " + e.splitlines()[0])
     else:
-        print("\nKész, minden adat megvan.")
+        print("\n" + _("Kész, minden adat megvan."))
     if not no_pause and sys.stdin and sys.stdin.isatty():
-        input("Enter: bezárás ")
+        input(_("Enter: bezárás") + " ")
     return 1 if errors else 0
 
 

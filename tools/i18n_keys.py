@@ -3,8 +3,10 @@
     python tools/i18n_keys.py            # missing / unused entries per language file
     python tools/i18n_keys.py --update   # adds the missing keys (empty = stays Hungarian), keeps the rest
 
-Sources: _("...") / i18n._("...") in narrator/*.py and tools/status.py (and ORDINALS of jime_narrator.py),
-tr("...") in jime3d/scripts/*.gd -> lang/<code>.json; _("...") in the launcher (core/*.py) -> core/lang/<code>.json.
+Sources: _("...") / i18n._("...") in narrator/*.py, tools/status.py, tools/prepare_assets.py and tools/deps.py
+(and ORDINALS of jime_narrator.py), tr("...") in jime3d/scripts/*.gd -> lang/<code>.json;
+_("...") in the launcher (core/*.py) plus INSTALLER_TEXTS (core/setup.ps1, core/indito/Indito.cs)
+-> core/lang/<code>.json.
 """
 
 import argparse
@@ -18,6 +20,28 @@ CORE = PLUGIN.parents[1] / "core"
 LANGS = ["en", "de", "fr", "es", "it", "pl"]
 _GD_TR = re.compile(r'\btr\("((?:[^"\\]|\\.)*)"\)')
 GD_RUNTIME = ["kézi", "játék", "hatszögek"]   # tile_builder.gd pad_source, shown through tr() in overlay.gd
+# core/setup.ps1 and core/indito/Indito.cs show these; the Hungarian text is the key, as in the Python sources.
+INSTALLER_TEXTS = [
+    "Hiányzik: {path}\n\nAz exe a keretprogram gyökerében legyen (a core mappa mellett).",
+    "Első indítás: ebben a mappában még nincs telepítve a futtatókörnyezet (Python 3.12 és a szükséges csomagok).\n\nTelepítsem most? Internetkapcsolat kell, pár percig tart.",
+    "A futtatókörnyezet telepítése nem sikerült.\n\nKézzel: powershell -ExecutionPolicy Bypass -File core\\setup.ps1",
+    "Nem sikerült elindítani: {error}",
+    "Nem sikerült elindítani a telepítőt: {error}",
+    "Nincs telepítve Python {ver}, enélkül a ParaFactor Board nem indul.\n\nTelepítsem most? Csak erre a felhasználóra kerül fel, rendszergazda jog nem kell.",
+    "Python {ver} nélkül nem indul. Kézi telepítés: https://www.python.org/downloads/",
+    "Python {ver} telepítése (winget)...",
+    "A winget nem járt sikerrel, letöltés a python.org-ról...",
+    "Letöltés: {url}",
+    "Python {ver} telepítése...",
+    "A Python telepítő hibával állt le (kód: {code})",
+    "A Python {ver} telepítés után sem található",
+    "== ParaFactor Board: futtatókörnyezet ({path})",
+    "Közös .venv létrehozása ({python})...",
+    "A .venv nem jött létre",
+    "Csomagok telepítése...",
+    "Kész.",
+    "HIBA: {error}",
+]
 
 
 def python_keys(path):
@@ -46,7 +70,8 @@ def targets():
     for f in sorted((PLUGIN / "narrator").glob("*.py")):
         if not f.name.startswith("test_"):
             plugin += python_keys(f)
-    plugin += python_keys(PLUGIN / "tools" / "status.py")
+    for name in ("status.py", "prepare_assets.py", "deps.py"):
+        plugin += python_keys(PLUGIN / "tools" / name)
     for f in sorted((PLUGIN / "jime3d" / "scripts").glob("*.gd")):
         plugin += gd_keys(f)
     plugin += GD_RUNTIME
@@ -54,6 +79,7 @@ def targets():
     for f in sorted(CORE.glob("*.py")):
         if not f.name.startswith("test_"):
             core += python_keys(f)
+    core += INSTALLER_TEXTS
     return {PLUGIN / "lang": list(dict.fromkeys(plugin)), CORE / "lang": list(dict.fromkeys(core))}
 
 
