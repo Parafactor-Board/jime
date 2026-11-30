@@ -1,0 +1,31 @@
+__pycache__/
+*.pyc
+
+# A jatekbol kinyert, szerzoi jogvedett anyag: csak helyben, a sajat jatekpeldanybol
+# (tools/find_tile_art.py, find_map_art.py, find_token_art.py, export_battle_3d.py --export)
+data/tiles/Tile*.png
+data/tiles/ai/
+data/map/
+data/tokens/
+data/3d/battle/
+downloads/
+.downloads/
+
+# Hangfelvetelek (referenciahangok, mintak)
+samples/
+tts-server/voices/
+
+# Nagy, letoltheto vagy ujrageneralhato
+data/models/
+data/tiles/relief/*_depth.npy
+voices/
+jime3d/thirdparty/
+jime3d/impostors/
+jime3d/.godot/
+
+# Gepfuggo futasi allapot es beallitas (a jelszo is itt van)
+data/jime.db*
+data/3d/layout*.json
+narrator/settings.json
+collector/*.log
+/map_view.py

@@ -1,0 +1,33 @@
+{
+  "id": "jime",
+  "name": {
+    "hu": "A Gyűrűk Ura – Utazások Középföldén",
+    "en": "The Lord of the Rings: Journeys in Middle-earth",
+    "de": "Der Herr der Ringe: Reisen durch Mittelerde",
+    "fr": "Le Seigneur des Anneaux : Voyages en Terre du Milieu",
+    "es": "El Señor de los Anillos: Viajes por la Tierra Media",
+    "it": "Il Signore degli Anelli: Viaggi nella Terra di Mezzo",
+    "pl": "Władca Pierścieni: Wędrówki po Śródziemiu"
+  },
+  "description": {
+    "hu": "Útitárs: mesélő a játék szövegeihez (7 nyelven), élő 2D és animált térkép, csatatábla.",
+    "en": "Companion: a narrator for the game's texts (7 languages), live 2D and animated map, battle board.",
+    "de": "Weggefährte: Erzähler für die Spieltexte (7 Sprachen), live 2D- und animierte Karte, Schlachtfeld.",
+    "fr": "Compagnon : narrateur pour les textes du jeu (7 langues), carte 2D en direct et carte animée, plateau de combat.",
+    "es": "Compañero: narrador de los textos del juego (7 idiomas), mapa 2D en directo y animado, tablero de batalla.",
+    "it": "Compagno: narratore per i testi del gioco (7 lingue), mappa 2D dal vivo e animata, plancia di battaglia.",
+    "pl": "Towarzysz: narrator tekstów gry (7 języków), mapa 2D na żywo i animowana, plansza bitwy."
+  },
+  "icon": "data/map/middle_earth.png",
+  "actions": [
+    {"id": "narrator", "label": {"hu": "Útitárs", "en": "Companion", "de": "Weggefährte", "fr": "Compagnon",
+                                 "es": "Compañero", "it": "Compagno", "pl": "Towarzysz"},
+     "run": "start.ps1", "args": ["-NoGame"], "default": true},
+    {"id": "game", "label": {"hu": "Játék indítása", "en": "Start game", "de": "Spiel starten", "fr": "Lancer le jeu",
+                             "es": "Iniciar juego", "it": "Avvia gioco", "pl": "Uruchom grę"},
+     "run": "start_game.ps1"},
+    {"id": "install", "label": {"hu": "Bővítmény telepítése", "en": "Install mod", "de": "Mod installieren",
+                                "fr": "Installer le mod", "es": "Instalar mod", "it": "Installa mod", "pl": "Zainstaluj mod"},
+     "run": "install_bridge.ps1"}
+  ]
+}

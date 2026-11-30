@@ -1,0 +1,27 @@
+services:
+  xtts:
+    build: .
+    image: jime-xtts:latest
+    container_name: jime-xtts
+    restart: unless-stopped
+    ports:
+      - "8020:8020"
+    environment:
+      COQUI_TOS_AGREED: "1"
+      TTS_DEFAULT_VOICE: narrator
+      TTS_DEFAULT_LANGUAGE: hu
+      TTS_API_KEY: ${TTS_API_KEY:-}
+    volumes:
+      - ./voices:/voices:ro
+      - ./cache:/cache
+      - xtts-models:/root/.local/share/tts
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+
+volumes:
+  xtts-models:

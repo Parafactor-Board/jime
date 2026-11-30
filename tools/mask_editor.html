@@ -1,0 +1,440 @@
+<!doctype html>
+<html lang="hu"><head><meta charset="utf-8"><title>Lapka maszkszerkesztő</title>
+<style>
+ *{box-sizing:border-box}
+ html,body{margin:0;height:100%;background:#16150f;color:#e8dcc0;font:14px Segoe UI,sans-serif;overflow:hidden}
+ body{display:flex;flex-direction:column}
+ header{display:flex;gap:14px;align-items:center;flex-wrap:wrap;padding:8px 12px;background:#221f16;border-bottom:1px solid #3a3526}
+ .grp{display:flex;gap:6px;align-items:center}
+ button,select{background:#332e20;color:#e8dcc0;border:1px solid #5a5238;border-radius:4px;padding:4px 9px;font:inherit;cursor:pointer}
+ button:hover{background:#433c29}
+ button.on{background:#7a6a35;border-color:#c9b46a;color:#fff}
+ #layer-water.on{background:#1d4fa8;border-color:#5b95ff}
+ #layer-foliage.on{background:#1f7a32;border-color:#55d96f}
+ #layer-height.on{background:#6b5a3a;border-color:#e0c48a}
+ #erase.on{background:#8a2c2c;border-color:#e06060}
+ main{flex:1;display:flex;min-height:0}
+ #vp{flex:1;position:relative;overflow:hidden;background:#0e0d09;cursor:none}
+ #vp.pan{cursor:grab}
+ #ed{position:absolute;left:0;top:0;transform-origin:0 0;image-rendering:pixelated}
+ aside{width:min(36vw,560px);display:flex;flex-direction:column;gap:8px;padding:10px;border-left:1px solid #3a3526;background:#1b1912}
+ #pv{width:100%;aspect-ratio:1;background:#16150f}
+ aside label{display:flex;gap:8px;align-items:center;justify-content:space-between}
+ aside input[type=range]{flex:1}
+ #status{padding:5px 12px;background:#221f16;border-top:1px solid #3a3526;color:#bfb293;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ #status b{color:#ffd77a}
+ .help{color:#9c917a;font-size:12.5px;line-height:1.5}
+ .help kbd{background:#332e20;border:1px solid #5a5238;border-radius:3px;padding:0 4px;font:12px Consolas,monospace}
+</style></head><body>
+<header>
+ <div class="grp">
+  <button id="prev" title="Előző lapka (PageUp)">◀</button>
+  <select id="tile"></select>
+  <button id="next" title="Következő lapka (PageDown)">▶</button>
+ </div>
+ <div class="grp">
+  <button id="layer-water" title="1">Víz</button>
+  <button id="layer-foliage" title="2">Lomb</button>
+  <button id="layer-height" title="3 – bal gomb: emelés, jobb gomb: süllyesztés">Magasság</button>
+ </div>
+ <div class="grp">
+  <button id="tool-brush" title="B">Ecset</button>
+  <button id="tool-wand" title="W">Varázspálca</button>
+  <button id="erase" title="E (vagy jobb egérgomb)">Radír</button>
+ </div>
+ <div class="grp" id="size-grp">Méret <input id="size" type="range" min="2" max="300" value="28"><span id="size-v"></span></div>
+ <div class="grp" id="strength-grp">Erősség <input id="strength" type="range" min="1" max="40" value="10"><span id="strength-v"></span></div>
+ <div class="grp" id="tol-grp">Tűrés <input id="tol" type="range" min="4" max="120" value="55"><span id="tol-v"></span></div>
+ <div class="grp">
+  <button id="undo" title="Ctrl+Z">Visszavonás</button>
+  <button id="clear" title="Az aktív réteg törlése">Réteg törlése</button>
+  <button id="auto" title="Az automatikus tipp betöltése mindkét rétegre">Automatikus tipp</button>
+  <button id="save" title="Ctrl+S"><b>Mentés</b></button>
+ </div>
+</header>
+<main>
+ <div id="vp"><canvas id="ed" width="1024" height="1024"></canvas></div>
+ <aside>
+  <b>Élő előnézet</b>
+  <canvas id="pv" width="1024" height="1024"></canvas>
+  <label>Víz <input id="water" type="range" min="0" max="2" step="0.05" value="1"></label>
+  <label>Szél <input id="wind" type="range" min="0" max="2" step="0.05" value="1"></label>
+  <label>Felhőárnyék <input id="cloud" type="range" min="0" max="2" step="0.05" value="1"></label>
+  <label>Domborzat <input id="relief" type="range" min="0" max="2" step="0.05" value="1"></label>
+  <label>Nap iránya <input id="sun" type="range" min="0" max="360" step="5" value="225"></label>
+  <label>Jelölés átlátszósága <input id="opacity" type="range" min="0" max="1" step="0.05" value="0.55"></label>
+  <div class="help">
+   Bal egérgomb: festés · jobb gomb: radír · görgő: nagyítás ·
+   <kbd>Szóköz</kbd>+húzás vagy középső gomb: mozgatás · <kbd>F</kbd>: egész lapka ·
+   <kbd>1</kbd>/<kbd>2</kbd>: víz/lomb · <kbd>B</kbd>: ecset · <kbd>W</kbd>: varázspálca ·
+   <kbd>E</kbd>: radír · <kbd>[</kbd> <kbd>]</kbd>: méret · <kbd>H</kbd>: jelölés elrejtése ·
+   <kbd>Ctrl+Z</kbd> · <kbd>Ctrl+S</kbd> · <kbd>PageUp</kbd>/<kbd>PageDown</kbd>: lapkaváltás<br>
+   A varázspálca a kattintott színhez hasonló, összefüggő területet jelöli ki (a tűrés szabja meg, mennyire hasonlót).<br>
+   <kbd>3</kbd>: magasság – bal gomb emel (csúcs), jobb gomb süllyeszt (völgy); többszöri húzással egyre erősebb.
+   Világos = magas, sötét = mély, a közepes szürke sík.
+  </div>
+ </aside>
+</main>
+<div id="status">Betöltés…</div>
+<script>
+const W = 1024;
+const LAYERS = [{id: 'water', name: 'Víz', color: '#2a7bff'}, {id: 'foliage', name: 'Lomb', color: '#2bd94a'}];
+const $ = id => document.getElementById(id);
+const mk = () => { const c = document.createElement('canvas'); c.width = c.height = W; return c; };
+
+const S = {tiles: [], code: null, cur: 0, tool: 'brush', erase: false, showMask: true,
+           undo: [], dirty: false, mouse: null, painting: null, pan: null, space: false};
+const layers = LAYERS.map(() => mk()), tints = LAYERS.map(() => mk());
+const lctx = layers.map(c => c.getContext('2d', {willReadFrequently: true}));
+const HEIGHT = LAYERS.length, hgt = mk(), hctx = hgt.getContext('2d', {willReadFrequently: true});
+const ctxOf = i => i === HEIGHT ? hctx : lctx[i];
+let tileImg = null, tilePix = null;
+
+const vp = $('vp'), ed = $('ed'), ectx = ed.getContext('2d');
+let z = 1, px = 0, py = 0, fitZ = 1;
+
+function status(msg) {
+  const L = S.cur === HEIGHT ? 'Magasság' : LAYERS[S.cur].name;
+  const tool = S.cur === HEIGHT ? (S.erase ? 'süllyesztés' : 'emelés')
+    : (S.tool === 'brush' ? 'ecset' : 'varázspálca') + (S.erase ? ' (radír)' : '');
+  $('status').innerHTML = `<b>${S.code}</b>${S.dirty ? ' (nincs mentve)' : ''} · réteg: <b>${L}</b> · `
+    + `eszköz: <b>${tool}</b> · nagyítás: ${Math.round(z / fitZ * 100)}%`
+    + (msg ? ` · ${msg}` : '');
+}
+
+// ---------- nézet ----------
+function applyView() { ed.style.transform = `translate(${px}px,${py}px) scale(${z})`; }
+function fit() {
+  const r = vp.getBoundingClientRect();
+  fitZ = z = Math.min(r.width, r.height) / W * 0.98;
+  px = (r.width - W * z) / 2; py = (r.height - W * z) / 2;
+  applyView(); render(); status();
+}
+vp.addEventListener('wheel', e => {
+  e.preventDefault();
+  const r = vp.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top;
+  const nz = Math.min(Math.max(z * (e.deltaY < 0 ? 1.18 : 1 / 1.18), fitZ * 0.5), fitZ * 16);
+  px = mx - (mx - px) * nz / z; py = my - (my - py) * nz / z; z = nz;
+  applyView(); render(); status();
+}, {passive: false});
+function pos(e) {
+  const r = ed.getBoundingClientRect();
+  return [(e.clientX - r.left) / r.width * W, (e.clientY - r.top) / r.height * W];
+}
+
+// ---------- rajzolás ----------
+function retint(i) {
+  const c = tints[i].getContext('2d');
+  c.globalCompositeOperation = 'source-over';
+  c.clearRect(0, 0, W, W);
+  c.drawImage(layers[i], 0, 0);
+  c.globalCompositeOperation = 'source-in';
+  c.fillStyle = LAYERS[i].color;
+  c.fillRect(0, 0, W, W);
+}
+function render() {
+  ectx.clearRect(0, 0, W, W);
+  if (tileImg) ectx.drawImage(tileImg, 0, 0);
+  if (S.showMask) {
+    ectx.globalAlpha = +$('opacity').value;
+    if (S.cur === HEIGHT) ectx.drawImage(hgt, 0, 0);
+    else {
+      tints.forEach((t, i) => { if (i !== S.cur) ectx.drawImage(t, 0, 0); });
+      ectx.drawImage(tints[S.cur], 0, 0);
+    }
+    ectx.globalAlpha = 1;
+  }
+  if (S.mouse && !S.pan && !S.space) {
+    const brush = S.tool === 'brush' || S.cur === HEIGHT;
+    const [x, y] = S.mouse, r = brush ? +$('size').value / 2 : 6 / z;
+    ectx.lineWidth = 2 / z;
+    ectx.strokeStyle = '#000'; ectx.beginPath(); ectx.arc(x, y, r + 1 / z, 0, 7); ectx.stroke();
+    ectx.strokeStyle = S.cur === HEIGHT ? (S.erase ? '#7a5cff' : '#ffe08a')
+      : S.erase ? '#ff7070' : LAYERS[S.cur].color;
+    ectx.beginPath(); ectx.arc(x, y, r, 0, 7); ectx.stroke();
+    if (!brush) { ectx.beginPath(); ectx.moveTo(x - r * 2, y); ectx.lineTo(x + r * 2, y);
+      ectx.moveTo(x, y - r * 2); ectx.lineTo(x, y + r * 2); ectx.stroke(); }
+  }
+}
+function pushUndo(idx) {
+  S.undo.push(idx.map(i => ({i, data: ctxOf(i).getImageData(0, 0, W, W)})));
+  if (S.undo.length > 30) S.undo.shift();
+}
+function changed() { S.dirty = true; render(); status(); updatePreview(); }
+
+function heightStroke(a, b, lower) {
+  const r = +$('size').value / 2, k = +$('strength').value / 100;
+  const dist = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(dist / Math.max(1, r / 3)));
+  const v = lower ? 0 : 255;
+  for (let s = dist ? 1 : 0; s <= n; s++) {
+    const x = a[0] + (b[0] - a[0]) * s / n, y = a[1] + (b[1] - a[1]) * s / n;
+    const g = hctx.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, `rgba(${v},${v},${v},${k})`);
+    g.addColorStop(1, `rgba(${v},${v},${v},0)`);
+    hctx.fillStyle = g;
+    hctx.fillRect(x - r, y - r, 2 * r, 2 * r);
+  }
+  render();
+}
+function stroke(a, b, erase) {
+  if (S.cur === HEIGHT) return heightStroke(a, b, erase);
+  const c = lctx[S.cur];
+  c.globalCompositeOperation = erase ? 'destination-out' : 'source-over';
+  c.strokeStyle = '#fff'; c.lineWidth = +$('size').value; c.lineCap = 'round';
+  c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0] + 0.01, b[1]); c.stroke();
+  c.globalCompositeOperation = 'source-over';
+  retint(S.cur); render();
+}
+function wand(p, erase) {
+  const x0 = Math.floor(p[0]), y0 = Math.floor(p[1]);
+  if (!tilePix || x0 < 0 || y0 < 0 || x0 >= W || y0 >= W) return;
+  const d = tilePix.data, tol = +$('tol').value, s = (y0 * W + x0) * 4;
+  if (d[s + 3] < 128) return;
+  const sr = d[s], sg = d[s + 1], sb = d[s + 2];
+  const seen = new Uint8Array(W * W), stack = [y0 * W + x0];
+  const out = lctx[S.cur].getImageData(0, 0, W, W), o = out.data;
+  let n = 0;
+  seen[stack[0]] = 1;
+  while (stack.length) {
+    const k = stack.pop(), q = k * 4;
+    o[q] = o[q + 1] = o[q + 2] = 255; o[q + 3] = erase ? 0 : 255; n++;
+    const x = k % W, y = (k / W) | 0;
+    for (const nb of [x > 0 ? k - 1 : -1, x < W - 1 ? k + 1 : -1, y > 0 ? k - W : -1, y < W - 1 ? k + W : -1]) {
+      if (nb < 0 || seen[nb]) continue;
+      seen[nb] = 1;
+      const j = nb * 4;
+      if (d[j + 3] < 128) continue;
+      const dist = Math.abs(d[j] - sr) + Math.abs(d[j + 1] - sg) + Math.abs(d[j + 2] - sb);
+      if (dist <= tol * 1.5) stack.push(nb);
+    }
+  }
+  lctx[S.cur].putImageData(out, 0, 0);
+  retint(S.cur);
+  changed();
+  status(`${erase ? 'törölve' : 'kijelölve'}: ${n} képpont`);
+}
+
+vp.addEventListener('contextmenu', e => e.preventDefault());
+vp.addEventListener('pointerdown', e => {
+  vp.setPointerCapture(e.pointerId);
+  if (e.button === 1 || S.space) { S.pan = [e.clientX, e.clientY]; vp.classList.add('pan'); return; }
+  if (!S.code || (e.button !== 0 && e.button !== 2)) return;
+  const p = pos(e), erase = S.erase || e.button === 2;
+  pushUndo([S.cur]);
+  if (S.tool === 'wand' && S.cur !== HEIGHT) return wand(p, erase);
+  S.painting = {last: p, erase};
+  stroke(p, p, erase);
+});
+vp.addEventListener('pointermove', e => {
+  S.mouse = pos(e);
+  if (S.pan) {
+    px += e.clientX - S.pan[0]; py += e.clientY - S.pan[1]; S.pan = [e.clientX, e.clientY];
+    applyView(); return;
+  }
+  if (S.painting) { stroke(S.painting.last, S.mouse, S.painting.erase); S.painting.last = S.mouse; }
+  else render();
+});
+vp.addEventListener('pointerup', () => {
+  if (S.pan) { S.pan = null; if (!S.space) vp.classList.remove('pan'); }
+  if (S.painting) { S.painting = null; changed(); }
+});
+vp.addEventListener('pointerleave', () => { if (!S.painting) { S.mouse = null; render(); } });
+
+// ---------- lapkák, betöltés, mentés ----------
+const loadImg = src => new Promise((ok, err) => { const im = new Image(); im.onload = () => ok(im); im.onerror = err; im.src = src; });
+
+function setMask(img, which) {
+  const t = mk().getContext('2d'); t.drawImage(img, 0, 0, W, W);
+  const src = t.getImageData(0, 0, W, W).data;
+  which.forEach(i => {
+    const out = new ImageData(W, W), o = out.data;
+    for (let k = 0; k < o.length; k += 4) { o[k] = o[k + 1] = o[k + 2] = 255; o[k + 3] = src[k + i]; }
+    lctx[i].putImageData(out, 0, 0);
+    retint(i);
+  });
+}
+function maskCanvas() {
+  const out = new ImageData(W, W), o = out.data;
+  const a = layers.map((c, i) => lctx[i].getImageData(0, 0, W, W).data);
+  for (let k = 0; k < o.length; k += 4) { o[k] = a[0][k + 3]; o[k + 1] = a[1][k + 3]; o[k + 3] = 255; }
+  const c = mk(); c.getContext('2d').putImageData(out, 0, 0);
+  return c;
+}
+async function loadTile(code, force) {
+  if (!force && S.dirty && !confirm(`A(z) ${S.code} lapka változásai nincsenek mentve. Eldobod?`)) {
+    $('tile').value = S.code; return;
+  }
+  status('betöltés…');
+  const t0 = Date.now();
+  const [img, mask, height] = await Promise.all([loadImg(`/tile/${code}.png`),
+    loadImg(`/mask/${code}.png?t=${t0}`), loadImg(`/height/${code}.png?t=${t0}`)]);
+  tileImg = img;
+  hctx.clearRect(0, 0, W, W); hctx.drawImage(height, 0, 0, W, W);
+  const t = mk().getContext('2d', {willReadFrequently: true}); t.drawImage(img, 0, 0, W, W);
+  tilePix = t.getImageData(0, 0, W, W);
+  setMask(mask, [0, 1]);
+  Object.assign(S, {code, undo: [], dirty: false});
+  $('tile').value = code;
+  uploadTex(0, tileImg);
+  updatePreview();
+  render();
+  const saved = S.tiles.find(t => t.code === code)?.saved;
+  status(saved ? 'mentett kézi maszk' : 'automatikus tipp (még nincs mentve)');
+}
+async function save() {
+  for (const [kind, canvas] of [['mask', maskCanvas()], ['height', hgt]]) {
+    const blob = await new Promise(ok => canvas.toBlob(ok, 'image/png'));
+    const r = await fetch(`/${kind}/${S.code}.png`, {method: 'POST', body: blob});
+    if (!r.ok) return status(`mentési hiba: ${await r.text()}`);
+  }
+  S.dirty = false;
+  const t = S.tiles.find(t => t.code === S.code); t.saved = true;
+  fillSelect();
+  status('mentve ✓');
+}
+function fillSelect() {
+  const sel = $('tile');
+  sel.innerHTML = S.tiles.map(t => `<option value="${t.code}">${t.code}${t.saved ? '  ✓' : ''}</option>`).join('');
+  if (S.code) sel.value = S.code;
+}
+function step(d) {
+  const i = S.tiles.findIndex(t => t.code === S.code);
+  const n = S.tiles[(i + d + S.tiles.length) % S.tiles.length];
+  loadTile(n.code);
+}
+
+// ---------- élő előnézet (WebGL) ----------
+const FRAG = `__FRAG__`;
+const VERT = `attribute vec2 p; varying vec2 v_uv;
+void main(){ v_uv = vec2(p.x*0.5+0.5, 0.5-p.y*0.5); gl_Position = vec4(p,0,1); }`;
+const gl = $('pv').getContext('webgl', {antialias: false});
+function shader(type, src) {
+  const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw gl.getShaderInfoLog(s);
+  return s;
+}
+const prog = gl.createProgram();
+gl.attachShader(prog, shader(gl.VERTEX_SHADER, VERT)); gl.attachShader(prog, shader(gl.FRAGMENT_SHADER, FRAG));
+gl.linkProgram(prog); gl.useProgram(prog);
+gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+const aloc = gl.getAttribLocation(prog, 'p'); gl.enableVertexAttribArray(aloc);
+gl.vertexAttribPointer(aloc, 2, gl.FLOAT, false, 0, 0);
+const U = n => gl.getUniformLocation(prog, n);
+const texs = [gl.createTexture(), gl.createTexture(), gl.createTexture()];
+const TEX_NAMES = ['u_tex', 'u_mask', 'u_height'];
+function uploadTex(unit, src) {
+  gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, texs[unit]);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  gl.uniform1i(U(TEX_NAMES[unit]), unit);
+}
+function softened(src, px) {
+  const out = mk(), c = out.getContext('2d');
+  c.filter = `blur(${px}px)`; c.drawImage(src, 0, 0);
+  return out;
+}
+function updatePreview() {
+  uploadTex(1, softened(maskCanvas(), 2));
+  uploadTex(2, softened(hgt, 3));
+}
+const t0 = performance.now();
+(function frame() {
+  gl.uniform1f(U('u_t'), (performance.now() - t0) / 1000);
+  gl.uniform1f(U('u_water'), +$('water').value);
+  gl.uniform1f(U('u_wind'), +$('wind').value);
+  gl.uniform1f(U('u_cloud'), +$('cloud').value);
+  gl.uniform1f(U('u_showmask'), 0);
+  gl.uniform1f(U('u_relief'), +$('relief').value);
+  gl.uniform1f(U('u_sun'), +$('sun').value * Math.PI / 180);
+  if (tileImg) gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  requestAnimationFrame(frame);
+})();
+
+// ---------- vezérlők ----------
+function setLayer(i) {
+  S.cur = i;
+  LAYERS.forEach((l, j) => $('layer-' + l.id).classList.toggle('on', i === j));
+  $('layer-height').classList.toggle('on', i === HEIGHT);
+  setTool(S.tool);
+}
+function setTool(t) {
+  S.tool = t;
+  const h = S.cur === HEIGHT, brush = t === 'brush' || h;
+  $('tool-brush').classList.toggle('on', brush); $('tool-wand').classList.toggle('on', !brush);
+  $('tool-wand').disabled = h;
+  $('erase').textContent = h ? 'Süllyesztés' : 'Radír';
+  $('size-grp').style.opacity = brush ? 1 : 0.4; $('tol-grp').style.opacity = brush ? 0.4 : 1;
+  $('strength-grp').style.display = h ? '' : 'none';
+  render(); status();
+}
+function setErase(v) { S.erase = v; $('erase').classList.toggle('on', v); render(); status(); }
+function undo() {
+  const u = S.undo.pop(); if (!u) return status('nincs mit visszavonni');
+  u.forEach(({i, data}) => { ctxOf(i).putImageData(data, 0, 0); if (i !== HEIGHT) retint(i); });
+  changed();
+}
+LAYERS.forEach((l, i) => $('layer-' + l.id).onclick = () => setLayer(i));
+$('layer-height').onclick = () => setLayer(HEIGHT);
+$('tool-brush').onclick = () => setTool('brush');
+$('tool-wand').onclick = () => setTool('wand');
+$('erase').onclick = () => setErase(!S.erase);
+$('undo').onclick = undo;
+$('save').onclick = save;
+$('prev').onclick = () => step(-1);
+$('next').onclick = () => step(1);
+$('tile').onchange = e => loadTile(e.target.value);
+$('clear').onclick = () => {
+  pushUndo([S.cur]);
+  if (S.cur === HEIGHT) { hctx.fillStyle = 'rgb(128,128,128)'; hctx.fillRect(0, 0, W, W); }
+  else { lctx[S.cur].clearRect(0, 0, W, W); retint(S.cur); }
+  changed();
+};
+$('auto').onclick = async () => {
+  pushUndo([0, 1]);
+  setMask(await loadImg(`/mask/${S.code}.png?auto=1&t=${Date.now()}`), [0, 1]);
+  changed(); status('automatikus tipp betöltve (Ctrl+Z visszahozza az előzőt)');
+};
+const showVal = (id) => { $(id + '-v').textContent = $(id).value; };
+['size', 'tol', 'strength'].forEach(id => { $(id).oninput = () => { showVal(id); render(); }; showVal(id); });
+$('opacity').oninput = render;
+
+window.addEventListener('keydown', e => {
+  if (e.target.tagName === 'SELECT') return;
+  const k = e.key.toLowerCase();
+  if (e.ctrlKey && k === 'z') { e.preventDefault(); return undo(); }
+  if (e.ctrlKey && k === 's') { e.preventDefault(); return save(); }
+  if (e.ctrlKey) return;
+  if (k === ' ') { e.preventDefault(); if (!S.space) { S.space = true; vp.classList.add('pan'); render(); } return; }
+  if (k === '1') setLayer(0);
+  else if (k === '2') setLayer(1);
+  else if (k === '3') setLayer(HEIGHT);
+  else if (k === 'b') setTool('brush');
+  else if (k === 'w') setTool('wand');
+  else if (k === 'e') setErase(!S.erase);
+  else if (k === 'h') { S.showMask = !S.showMask; render(); }
+  else if (k === 'f') fit();
+  else if (k === '[' || k === ']') {
+    const s = $('size'); s.value = Math.max(2, Math.min(300, +s.value * (k === ']' ? 1.25 : 0.8)));
+    showVal('size'); render();
+  }
+  else if (e.key === 'PageUp') { e.preventDefault(); step(-1); }
+  else if (e.key === 'PageDown') { e.preventDefault(); step(1); }
+});
+window.addEventListener('keyup', e => {
+  if (e.key === ' ') { S.space = false; if (!S.pan) vp.classList.remove('pan'); render(); }
+});
+window.addEventListener('resize', fit);
+window.addEventListener('beforeunload', e => { if (S.dirty) { e.preventDefault(); e.returnValue = ''; } });
+
+(async () => {
+  S.tiles = await (await fetch('/api/tiles')).json();
+  fillSelect();
+  setLayer(0); setTool('brush'); setErase(false);
+  fit();
+  const first = S.tiles.find(t => t.code === '400A') || S.tiles[0];
+  await loadTile(first.code, true);
+})();
+</script></body></html>

@@ -1,0 +1,52 @@
+{
+ "data_dir": "../data",
+ "layout_file": "../data/3d/layout.json",
+ "calibration_file": "calibration.json",
+ "fullscreen": false,
+ "screen": -1,
+ "animate": true,
+ "default_tilt_deg": 18.0,
+ "fit_margin": 0.06,
+ "monitor": {
+  "width_cm": 100,
+  "height_cm": 60,
+  "resolution": [
+   1920,
+   1080
+  ]
+ },
+ "lighting": {
+  "tonemap": "linear",
+  "exposure": 1.85,
+  "sun_energy": 1.05,
+  "sun_softness_deg": 1.5,
+  "ambient_energy": 0.5,
+  "ssao_intensity": 0.9,
+  "sun_color": "#ffffff",
+  "ambient_color": "#ffffff"
+ },
+ "tile_defaults": {
+  "relief_amplitude": 0.32,
+  "river_depth": 0.06,
+  "water_level": 0.012,
+  "pad_radius": 0.0,
+  "pad_blend": 0.0,
+  "edge_blend": 0.22,
+  "grid_steps": 10,
+  "trees": true,
+  "tree_spacing": 0.2,
+  "tree_keepout": 0.0,
+  "tree_height": [
+   0.2,
+   0.32
+  ],
+  "tree_max": 320,
+  "foliage_threshold": 0.5
+ },
+ "battle_tilt_deg": 41.0,
+ "battle_zoom": 0.96,
+ "battle_view_rotation_deg": -19.0,
+ "map_rotation": "auto",
+ "dev_mode": false,
+ "ui_language": "hu"
+}

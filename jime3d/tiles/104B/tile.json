@@ -1,0 +1,12 @@
+{
+ "note": "Sorozatban készült dombormű-lap (tools/batch_relief.py). Magasság: tools/height.py 104B --relief; az iránytű, a lapkód és a felismert ikonok maguktól síkban maradnak. Layout a lapképből: tools/layout_from_image.py 104B. Belső tér (felhasználói visszajelzés): nincs víz (a kék fénycsíkokat vízként ismerte fel), nincs lombringás (a függönyök mozogtak); a fáklyák lobognak.",
+ "style": "relief",
+ "height_map": "tiles/relief/104B.png",
+ "water": false,
+ "foliage_sway": 0.0,
+ "torch_px": [[356, 568]],
+ "relief_amplitude": 0.45,
+ "river_depth": 0.0,
+ "grid_steps": 28,
+ "skirt_depth": 0.25
+}

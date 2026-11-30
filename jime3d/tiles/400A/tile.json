@@ -1,0 +1,22 @@
+{
+ "note": "Pilot 3D lap. style: \"relief\" = csak az eredeti festmény, domborműként; a magasság a height_map (data/tiles/relief/400A.png, tools/height.py 400A --relief: helyi AI-mélységbecslés), nincs ráhelyezett modell, a víz a lapkép színével mozog. Korábbi kísérleti stílusok: \"hybrid\" (lapkép + Poly Haven fa-impostorok a tree_spots_px helyeken), \"procedural\" (anyagtérképből rajzolt lap Kenney-modellekkel), \"texture\" (lapkép vagy az albedo textúra a vázlatos domborzaton). Bármely tile_defaults kulcs itt felülírható. figure_spots_px: a mezők figurahelye, tree_spots_px: a felhasználó által megjelölt fák, mindkettő a lapkép pixeleiben.",
+ "style": "relief",
+ "height_map": "tiles/relief/400A.png",
+ "albedo": "tiles/ai/Tile400A.png",
+ "trees": true,
+ "water": true,
+ "relief_amplitude": 0.45,
+ "river_depth": 0.14,
+ "rock_height": 0.12,
+ "grid_steps": 28,
+ "skirt_depth": 0.25,
+ "detail_bump": 1.0,
+ "grass": false,
+ "tree_spacing": 0.13,
+ "tree_max": 1400,
+ "tree_height": [0.22, 0.4],
+ "foliage_threshold": 0.3,
+ "conifer_ratio": 0.3,
+ "figure_spots_px": [[393, 756], [615, 729], [584, 410], [177, 279]],
+ "tree_spots_px": [[214, 104], [230, 181], [590, 201], [90, 147], [138, 124], [174, 125], [673, 236], [136, 289], [214, 335], [372, 344], [633, 312], [563, 382], [100, 335], [628, 424], [123, 366], [288, 364], [265, 423], [358, 457], [515, 429], [575, 471], [819, 494], [385, 467], [536, 469], [814, 572], [399, 543], [487, 572], [601, 567], [660, 520], [694, 547], [796, 603], [219, 602], [474, 555], [259, 637], [311, 614], [352, 641], [747, 653], [450, 688], [540, 815], [713, 213], [676, 303], [767, 547], [787, 630], [479, 452], [382, 610], [843, 537]]
+}

@@ -1,0 +1,10 @@
+{
+ "note": "Dombormű-lap. style: \"relief\" = az eredeti festmény domborműként; a magasság a height_map (tools/height.py 403B --relief; az iránytű, a lapkód és az ikon magától síkban marad). A vízmaszk (data/tiles/masks/403B.png) a folyó színéből készült. A layout játéknapló nélkül, a lapképből: tools/layout_from_image.py 403B.",
+ "style": "relief",
+ "height_map": "tiles/relief/403B.png",
+ "water": true,
+ "relief_amplitude": 0.45,
+ "river_depth": 0.14,
+ "grid_steps": 28,
+ "skirt_depth": 0.25
+}

@@ -1,0 +1,9 @@
+{
+ "note": "Második dombormű-lap (az illesztés próbájához). style: \"relief\" = az eredeti festmény domborműként; a magasság a height_map (tools/height.py 209B --relief; az iránytű és a lapkód magától síkban marad). A lapon nincs víz.",
+ "style": "relief",
+ "height_map": "tiles/relief/209B.png",
+ "water": false,
+ "relief_amplitude": 0.45,
+ "grid_steps": 28,
+ "skirt_depth": 0.25
+}

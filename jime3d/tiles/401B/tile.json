@@ -1,0 +1,10 @@
+{
+ "note": "Sorozatban készült dombormű-lap (tools/batch_relief.py). Magasság: tools/height.py 401B --relief; az iránytű, a lapkód és a felismert ikonok maguktól síkban maradnak. Layout a lapképből: tools/layout_from_image.py 401B.",
+ "style": "relief",
+ "height_map": "tiles/relief/401B.png",
+ "water": true,
+ "relief_amplitude": 0.45,
+ "river_depth": 0.14,
+ "grid_steps": 28,
+ "skirt_depth": 0.25
+}
