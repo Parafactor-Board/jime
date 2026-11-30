@@ -9,10 +9,12 @@ from pathlib import Path
 
 import UnityPy
 
-GAME_DATA = Path(r"C:\Program Files (x86)\Steam\steamapps\common\Journeys in Middle-earth\JiME_Data")
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from game_path import game_data  # noqa: E402
 
 
 def candidates():
+    GAME_DATA = game_data()
     for p in sorted(GAME_DATA.iterdir()):
         if p.is_file() and (p.suffix == ".assets" or p.name.startswith("level") and "." not in p.name):
             yield p

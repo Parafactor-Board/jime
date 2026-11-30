@@ -25,7 +25,10 @@ import UnityPy
 from PIL import Image
 from UnityPy.helpers.MeshHelper import MeshHandler
 
-GAME_DATA = Path(r"C:\Program Files (x86)\Steam\steamapps\common\Journeys in Middle-earth\JiME_Data")
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from game_path import game_data  # noqa: E402
+
+GAME_DATA = game_data()
 OUT = Path(__file__).resolve().parent.parent / "data" / "3d" / "battle"
 SCENES = {"level5": "forest", "level6": "rock", "level7": "town"}
 # TokenTypes -> 3D prefab; Terrain_Stream has none (the game draws rivers with the board's edge pieces)

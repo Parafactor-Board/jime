@@ -17,17 +17,28 @@ The game reports its state through a small BepInEx mod (`JimeBridge`), which wri
    ```
 2. Python packages in the shared `.venv`: `numpy Pillow requests UnityPy onnxruntime customtkinter`.
 3. In the launcher, press **Install mod** on the JiME card (`install_bridge.ps1`). It finds the game in your Steam libraries (or use `-GameDir "<folder>"`), downloads and unpacks BepInEx 5.4.23.3 (x86) if it is missing, and copies `JimeBridge\JimeBridge.dll` into `BepInEx\plugins`. The game must not be running.
-4. **Companion** starts the narrator and the data collector, **Start game** starts the game through Steam.
+4. Press **Prepare game data** once (`tools/prepare_assets.py`, see below). The maps need it; the Companion's narration works without it.
+5. **Companion** starts the narrator and the data collector, **Start game** starts the game through Steam.
+
+## Prepare game data
+
+The game's art is copyrighted, so neither it nor the images made from it are in this repository. **Prepare game data** makes them on your machine from your installed copy of the game (found in your Steam libraries, or set `JIME_GAME_DIR` to the game folder):
+
+1. exports the tile, map and token images, the 3D battle board and its top-down sprites from the game files;
+2. downloads the depth model (`onnx-community/depth-anything-v2-small` from Hugging Face, 94 MB, checked by SHA-256);
+3. makes the per-tile layouts, automatic masks, material maps and relief maps (about 40 seconds per tile, a bit over an hour for all 120 tiles).
+
+It only makes what is missing, so it can be closed and started again later. `--force` remakes everything, `python tools/prepare_assets.py 100A 403B` only the given tiles.
 
 ## What is not in this repository
 
-This repository contains only the code, the documentation and assets made for this project (masks, material and relief maps of the tiles). Not included:
+This repository contains only the code, the documentation and hand-made assets of this project (hand-painted masks, height sketches, tree and sway marks, per-tile settings). Not included:
 
 | Missing | How to get it |
 |---|---|
-| Tile, map and token images, battle board models (copyrighted game assets) | export them from your own installed copy: `tools/find_tile_art.py --export`, `tools/find_map_art.py`, `tools/find_token_art.py --export`, `tools/export_battle_3d.py` |
+| Tile, map and token images, battle board models (copyrighted game assets), and the masks, material and relief maps made from them | **Prepare game data** (`tools/prepare_assets.py`) |
 | Piper voices (`voices/`) | download e.g. `hu_HU-anna-medium.onnx` and its `.onnx.json` from the Piper voice repository |
-| Depth model (`data/models/depth_anything_v2_small.onnx`) | ONNX export of Depth Anything V2 Small; only needed to regenerate relief maps |
+| Depth model (`data/models/depth_anything_v2_small.onnx`) | downloaded by **Prepare game data** |
 | Kenney Nature Kit (`jime3d/thirdparty/kenney_nature/`) | CC0, from kenney.nl; without it the 3D map uses simple placeholder trees |
 | Settings (`narrator/settings.json`) | created by the Companion on first save (speech server address and key) |
 

@@ -23,16 +23,21 @@
   "icon": "data/map/middle_earth.png",
   "actions": [
     {"id": "narrator",
-  "version": "26.11.30001", "label": {"hu": "Útitárs", "en": "Companion", "de": "Weggefährte", "fr": "Compagnon",
-                                 "es": "Compañero", "it": "Compagno", "pl": "Towarzysz"},
+     "label": {"hu": "Útitárs", "en": "Companion", "de": "Weggefährte", "fr": "Compagnon",
+               "es": "Compañero", "it": "Compagno", "pl": "Towarzysz"},
      "run": "start.ps1", "args": ["-NoGame"], "default": true},
     {"id": "game",
-  "version": "26.11.30001", "label": {"hu": "Játék indítása", "en": "Start game", "de": "Spiel starten", "fr": "Lancer le jeu",
-                             "es": "Iniciar juego", "it": "Avvia gioco", "pl": "Uruchom grę"},
+     "label": {"hu": "Játék indítása", "en": "Start game", "de": "Spiel starten", "fr": "Lancer le jeu",
+               "es": "Iniciar juego", "it": "Avvia gioco", "pl": "Uruchom grę"},
      "run": "start_game.ps1"},
     {"id": "install",
-  "version": "26.11.30001", "label": {"hu": "Bővítmény telepítése", "en": "Install mod", "de": "Mod installieren",
-                                "fr": "Installer le mod", "es": "Instalar mod", "it": "Installa mod", "pl": "Zainstaluj mod"},
-     "run": "install_bridge.ps1"}
+     "label": {"hu": "Bővítmény telepítése", "en": "Install mod", "de": "Mod installieren",
+               "fr": "Installer le mod", "es": "Instalar mod", "it": "Installa mod", "pl": "Zainstaluj mod"},
+     "run": "install_bridge.ps1"},
+    {"id": "assets",
+     "label": {"hu": "Játékadatok előkészítése", "en": "Prepare game data", "de": "Spieldaten vorbereiten",
+               "fr": "Préparer les données", "es": "Preparar datos del juego", "it": "Prepara dati di gioco",
+               "pl": "Przygotuj dane gry"},
+     "run": "tools/prepare_assets.py"}
   ]
 }

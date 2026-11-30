@@ -13,7 +13,10 @@ from pathlib import Path
 
 import UnityPy
 
-GAME_DATA = Path(r"C:\Program Files (x86)\Steam\steamapps\common\Journeys in Middle-earth\JiME_Data")
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from game_path import game_data  # noqa: E402
+
+GAME_DATA = game_data()
 OUT = Path(__file__).resolve().parent.parent / "data" / "map"
 TEXTURES = {"Background_Tile_Overlay": "leather", "Background_Map_MiddleEarth": "middle_earth"}
 # BattleboardSkins -> texture of BBManager.MatGrass / MatQuarry / MatTown (Board_Grass, Board_Cave, Board_Town)

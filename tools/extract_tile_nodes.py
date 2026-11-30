@@ -12,7 +12,10 @@ from pathlib import Path
 
 import UnityPy
 
-LEVEL = Path(r"C:\Program Files (x86)\Steam\steamapps\common\Journeys in Middle-earth\JiME_Data\level4")
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from game_path import game_data  # noqa: E402
+
+LEVEL = game_data() / "level4"
 OUT = Path(__file__).resolve().parent.parent / "data" / "tiles" / "explore_nodes.json"
 CODE_RE = re.compile(r"^\d{3}[AB]$")
 

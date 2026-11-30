@@ -2,9 +2,12 @@ __pycache__/
 *.pyc
 
 # A jatekbol kinyert, szerzoi jogvedett anyag: csak helyben, a sajat jatekpeldanybol
-# (tools/find_tile_art.py, find_map_art.py, find_token_art.py, export_battle_3d.py --export)
+# es a belole generalt kepek; mind a tools/prepare_assets.py keszit el ("Jatekadatok elokeszitese" gomb)
 data/tiles/Tile*.png
 data/tiles/ai/
+data/tiles/masks_auto/
+data/tiles/material/
+data/tiles/relief/
 data/map/
 data/tokens/
 data/3d/battle/
