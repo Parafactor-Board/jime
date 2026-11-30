@@ -11,9 +11,10 @@ u = 0.0724 * x + 0.4993, v = 0.0724 * y + 0.5011 around each board centre, so th
 import sys
 from pathlib import Path
 
-import UnityPy
-
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from deps import ensure  # noqa: E402
+ensure("UnityPy")
+import UnityPy  # noqa: E402
 from game_path import game_data  # noqa: E402
 
 GAME_DATA = game_data()

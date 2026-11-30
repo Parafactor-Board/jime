@@ -20,12 +20,13 @@ import struct
 import sys
 from pathlib import Path
 
-import numpy as np
-import UnityPy
-from PIL import Image
-from UnityPy.helpers.MeshHelper import MeshHandler
-
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from deps import ensure  # noqa: E402
+ensure("numpy", "UnityPy", "Pillow")
+import numpy as np  # noqa: E402
+import UnityPy  # noqa: E402
+from PIL import Image  # noqa: E402
+from UnityPy.helpers.MeshHelper import MeshHandler  # noqa: E402
 from game_path import game_data  # noqa: E402
 
 GAME_DATA = game_data()

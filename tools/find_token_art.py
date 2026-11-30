@@ -10,9 +10,10 @@ import re
 import sys
 from pathlib import Path
 
-import UnityPy
-
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from deps import ensure  # noqa: E402
+ensure("UnityPy")
+import UnityPy  # noqa: E402
 from find_text_assets import candidates  # noqa: E402
 
 TOKEN_RE = r"-Token$|^Fortified Token$|^Difficult Terrain Token$"

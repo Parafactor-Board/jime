@@ -138,6 +138,14 @@ def main() -> int:
     errors = []
 
     print("== Játékadatok előkészítése (" + ("2D" if args.only_2d else "2D és 3D") + ", a telepített játékból)")
+    sys.path.insert(0, str(ROOT / "tools"))
+    from deps import ensure
+    try:
+        ensure("UnityPy", "numpy", "Pillow", "onnxruntime")
+    except SystemExit as e:
+        errors.append(str(e))
+        print(f"  HIBA – {e}")
+        return finish(errors, args.no_pause)
     if not args.only_2d and not GODOT.is_file():
         print(f"== Godot 4.7.2 letöltése (86 MB) ide: {GODOT.parent}")
         try:
