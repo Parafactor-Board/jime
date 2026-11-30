@@ -216,5 +216,21 @@
  "nyilak: mozgatás (Shift: finom) · +/-: méret · PgUp/PgDn: döntés · R: 90° · F: illesztés a lapokra": "flèches : déplacer (Maj : fin) · +/- : taille · PgUp/PgDn : inclinaison · R : 90° · F : ajuster aux tuiles",
  "kézi": "manuel",
  "játék": "jeu",
- "hatszögek": "hexagones"
+ "hatszögek": "hexagones",
+ "lapképek": "images des tuiles",
+ "térkép háttér és köd": "fond de carte et brouillard",
+ "tokenek": "jetons",
+ "3D csatatér": "champ de bataille 3D",
+ "Godot projekt importálása": "import du projet Godot",
+ "csatatér felülnézetből": "champ de bataille vu de dessus",
+ "A játék nem található": "Jeu introuvable",
+ "Nincs telepítve": "Non installé",
+ "Telepítve: {v}": "Installé : {v}",
+ "Frissíteni kell: {old} → {new}": "Mise à jour requise : {old} → {new}",
+ "Hiányzik: {items}": "Manquant : {items}",
+ "Megvan": "Prêt",
+ "Hiányzik a Godot (.godot-bin)": "Godot manquant (.godot-bin)",
+ "{done}/{n} lapka kész": "{done}/{n} tuiles prêtes",
+ "mélységbecslő modell": "modèle de profondeur",
+ "Megvan ({n} lapka)": "Prêt ({n} tuiles)"
 }

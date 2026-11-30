@@ -216,5 +216,21 @@
  "nyilak: mozgatás (Shift: finom) · +/-: méret · PgUp/PgDn: döntés · R: 90° · F: illesztés a lapokra": "arrows: move (Shift: fine) · +/-: size · PgUp/PgDn: tilt · R: 90° · F: fit to the tiles",
  "kézi": "manual",
  "játék": "game",
- "hatszögek": "hexes"
+ "hatszögek": "hexes",
+ "lapképek": "tile images",
+ "térkép háttér és köd": "map background and fog",
+ "tokenek": "tokens",
+ "3D csatatér": "3D battlefield",
+ "Godot projekt importálása": "Godot project import",
+ "csatatér felülnézetből": "battlefield from above",
+ "A játék nem található": "Game not found",
+ "Nincs telepítve": "Not installed",
+ "Telepítve: {v}": "Installed: {v}",
+ "Frissíteni kell: {old} → {new}": "Update needed: {old} → {new}",
+ "Hiányzik: {items}": "Missing: {items}",
+ "Megvan": "Ready",
+ "Hiányzik a Godot (.godot-bin)": "Godot is missing (.godot-bin)",
+ "{done}/{n} lapka kész": "{done}/{n} tiles done",
+ "mélységbecslő modell": "depth model",
+ "Megvan ({n} lapka)": "Ready ({n} tiles)"
 }

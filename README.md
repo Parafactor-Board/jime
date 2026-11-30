@@ -17,18 +17,19 @@ The game reports its state through a small BepInEx mod (`JimeBridge`), which wri
    ```
 2. Python packages in the shared `.venv`: `numpy Pillow requests UnityPy onnxruntime customtkinter`.
 3. In the launcher, press **Install mod** on the JiME card (`install_bridge.ps1`). It finds the game in your Steam libraries (or use `-GameDir "<folder>"`), downloads and unpacks BepInEx 5.4.23.3 (x86) if it is missing, and copies `JimeBridge\JimeBridge.dll` into `BepInEx\plugins`. The game must not be running.
-4. Press **Prepare game data** once (`tools/prepare_assets.py`, see below). The maps need it; the Companion's narration works without it.
+4. Press **Game data (2D)** once (`tools/prepare_assets.py --2d`, see below). The 2D map needs it; the Companion's narration works without it. For the animated 3D map press **Game data (3D)** as well.
 5. **Companion** starts the narrator and the data collector, **Start game** starts the game through Steam.
 
-## Prepare game data
+Under the buttons the launcher shows what is ready (`tools/status.py`): whether the mod in the game is this plugin's `JimeBridge.dll` (installed version, or "update needed: old → new"), and what the 2D and 3D game data still miss.
 
-The game's art is copyrighted, so neither it nor the images made from it are in this repository. **Prepare game data** makes them on your machine from your installed copy of the game (found in your Steam libraries, or set `JIME_GAME_DIR` to the game folder):
+## Game data
 
-1. exports the tile, map and token images, the 3D battle board and its top-down sprites from the game files;
-2. downloads the depth model (`onnx-community/depth-anything-v2-small` from Hugging Face, 94 MB, checked by SHA-256);
-3. makes the per-tile layouts, automatic masks, material maps and relief maps (about 40 seconds per tile, a bit over an hour for all 120 tiles).
+The game's art is copyrighted, so neither it nor the images made from it are in this repository. The two **Game data** buttons make them on your machine from your installed copy of the game (found in your Steam libraries, or set `JIME_GAME_DIR` to the game folder):
 
-It only makes what is missing, so it can be closed and started again later. `--force` remakes everything, `python tools/prepare_assets.py 100A 403B` only the given tiles.
+- **2D** (`--2d`, a few minutes): exports the tile, map and token images and the battle board (with the 2D terrain pieces) from the game files.
+- **3D** (a bit over an hour): makes the 2D data first if it is missing, then imports the Godot project, renders the 3D battle board from above, downloads the depth model (`onnx-community/depth-anything-v2-small` from Hugging Face, 94 MB, checked by SHA-256) and makes the per-tile layouts, automatic masks, material maps and relief maps (about 40 seconds per tile, 120 tiles).
+
+Both only make what is missing, so they can be closed and started again later. `--force` remakes everything, `python tools/prepare_assets.py 100A 403B` only the given tiles.
 
 ## What is not in this repository
 
@@ -36,9 +37,9 @@ This repository contains only the code, the documentation and hand-made assets o
 
 | Missing | How to get it |
 |---|---|
-| Tile, map and token images, battle board models (copyrighted game assets), and the masks, material and relief maps made from them | **Prepare game data** (`tools/prepare_assets.py`) |
+| Tile, map and token images, battle board models (copyrighted game assets), and the masks, material and relief maps made from them | **Game data (2D)** and **(3D)** (`tools/prepare_assets.py`) |
 | Piper voices (`voices/`) | download e.g. `hu_HU-anna-medium.onnx` and its `.onnx.json` from the Piper voice repository |
-| Depth model (`data/models/depth_anything_v2_small.onnx`) | downloaded by **Prepare game data** |
+| Depth model (`data/models/depth_anything_v2_small.onnx`) | downloaded by **Game data (3D)** |
 | Kenney Nature Kit (`jime3d/thirdparty/kenney_nature/`) | CC0, from kenney.nl; without it the 3D map uses simple placeholder trees |
 | Settings (`narrator/settings.json`) | created by the Companion on first save (speech server address and key) |
 

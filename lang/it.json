@@ -216,5 +216,21 @@
  "nyilak: mozgatás (Shift: finom) · +/-: méret · PgUp/PgDn: döntés · R: 90° · F: illesztés a lapokra": "frecce: sposta (Maiusc: fine) · +/-: dimensione · PagSu/PagGiù: inclinazione · R: 90° · F: adatta alle tessere",
  "kézi": "manuale",
  "játék": "gioco",
- "hatszögek": "esagoni"
+ "hatszögek": "esagoni",
+ "lapképek": "immagini delle tessere",
+ "térkép háttér és köd": "sfondo della mappa e nebbia",
+ "tokenek": "segnalini",
+ "3D csatatér": "campo di battaglia 3D",
+ "Godot projekt importálása": "importazione del progetto Godot",
+ "csatatér felülnézetből": "campo di battaglia dall'alto",
+ "A játék nem található": "Gioco non trovato",
+ "Nincs telepítve": "Non installato",
+ "Telepítve: {v}": "Installato: {v}",
+ "Frissíteni kell: {old} → {new}": "Aggiornamento necessario: {old} → {new}",
+ "Hiányzik: {items}": "Mancante: {items}",
+ "Megvan": "Pronto",
+ "Hiányzik a Godot (.godot-bin)": "Godot mancante (.godot-bin)",
+ "{done}/{n} lapka kész": "{done}/{n} tessere pronte",
+ "mélységbecslő modell": "modello di profondità",
+ "Megvan ({n} lapka)": "Pronto ({n} tessere)"
 }

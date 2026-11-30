@@ -3,8 +3,8 @@
     python tools/i18n_keys.py            # missing / unused entries per language file
     python tools/i18n_keys.py --update   # adds the missing keys (empty = stays Hungarian), keeps the rest
 
-Sources: _("...") / i18n._("...") in narrator/*.py (and ORDINALS of jime_narrator.py), tr("...") in
-jime3d/scripts/*.gd -> lang/<code>.json; _("...") in the launcher (core/*.py) -> core/lang/<code>.json.
+Sources: _("...") / i18n._("...") in narrator/*.py and tools/status.py (and ORDINALS of jime_narrator.py),
+tr("...") in jime3d/scripts/*.gd -> lang/<code>.json; _("...") in the launcher (core/*.py) -> core/lang/<code>.json.
 """
 
 import argparse
@@ -46,6 +46,7 @@ def targets():
     for f in sorted((PLUGIN / "narrator").glob("*.py")):
         if not f.name.startswith("test_"):
             plugin += python_keys(f)
+    plugin += python_keys(PLUGIN / "tools" / "status.py")
     for f in sorted((PLUGIN / "jime3d" / "scripts").glob("*.gd")):
         plugin += gd_keys(f)
     plugin += GD_RUNTIME

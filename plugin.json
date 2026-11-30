@@ -1,6 +1,6 @@
 {
   "id": "jime",
-  "version": "26.11.30002",
+  "version": "26.11.30003",
   "repo": "Parafactor-Board/jime",
   "name": {
     "hu": "A Gyűrűk Ura – Utazások Középföldén",
@@ -21,6 +21,7 @@
     "pl": "Towarzysz: narrator tekstów gry (7 języków), mapa 2D na żywo i animowana, plansza bitwy."
   },
   "icon": "data/map/middle_earth.png",
+  "status": "tools/status.py",
   "actions": [
     {"id": "narrator",
      "label": {"hu": "Útitárs", "en": "Companion", "de": "Weggefährte", "fr": "Compagnon",
@@ -34,10 +35,15 @@
      "label": {"hu": "Bővítmény telepítése", "en": "Install mod", "de": "Mod installieren",
                "fr": "Installer le mod", "es": "Instalar mod", "it": "Installa mod", "pl": "Zainstaluj mod"},
      "run": "install_bridge.ps1"},
-    {"id": "assets",
-     "label": {"hu": "Játékadatok előkészítése", "en": "Prepare game data", "de": "Spieldaten vorbereiten",
-               "fr": "Préparer les données", "es": "Preparar datos del juego", "it": "Prepara dati di gioco",
-               "pl": "Przygotuj dane gry"},
+    {"id": "assets2d",
+     "label": {"hu": "Játékadatok (2D)", "en": "Game data (2D)", "de": "Spieldaten (2D)",
+               "fr": "Données du jeu (2D)", "es": "Datos del juego (2D)", "it": "Dati di gioco (2D)",
+               "pl": "Dane gry (2D)"},
+     "run": "tools/prepare_assets.py", "args": ["--2d"]},
+    {"id": "assets3d",
+     "label": {"hu": "Játékadatok (3D)", "en": "Game data (3D)", "de": "Spieldaten (3D)",
+               "fr": "Données du jeu (3D)", "es": "Datos del juego (3D)", "it": "Dati di gioco (3D)",
+               "pl": "Dane gry (3D)"},
      "run": "tools/prepare_assets.py"}
   ]
 }

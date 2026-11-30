@@ -216,5 +216,21 @@
  "nyilak: mozgatás (Shift: finom) · +/-: méret · PgUp/PgDn: döntés · R: 90° · F: illesztés a lapokra": "strzałki: przesuwanie (Shift: dokładnie) · +/-: rozmiar · PgUp/PgDn: pochylenie · R: 90° · F: dopasuj do kafelków",
  "kézi": "ręcznie",
  "játék": "gra",
- "hatszögek": "heksy"
+ "hatszögek": "heksy",
+ "lapképek": "obrazy kafelków",
+ "térkép háttér és köd": "tło mapy i mgła",
+ "tokenek": "żetony",
+ "3D csatatér": "pole bitwy 3D",
+ "Godot projekt importálása": "import projektu Godot",
+ "csatatér felülnézetből": "pole bitwy z góry",
+ "A játék nem található": "Nie znaleziono gry",
+ "Nincs telepítve": "Nie zainstalowano",
+ "Telepítve: {v}": "Zainstalowano: {v}",
+ "Frissíteni kell: {old} → {new}": "Wymaga aktualizacji: {old} → {new}",
+ "Hiányzik: {items}": "Brakuje: {items}",
+ "Megvan": "Gotowe",
+ "Hiányzik a Godot (.godot-bin)": "Brak Godota (.godot-bin)",
+ "{done}/{n} lapka kész": "{done}/{n} kafelków gotowych",
+ "mélységbecslő modell": "model głębi",
+ "Megvan ({n} lapka)": "Gotowe ({n} kafelków)"
 }

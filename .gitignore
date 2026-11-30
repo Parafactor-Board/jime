@@ -2,7 +2,7 @@ __pycache__/
 *.pyc
 
 # A jatekbol kinyert, szerzoi jogvedett anyag: csak helyben, a sajat jatekpeldanybol
-# es a belole generalt kepek; mind a tools/prepare_assets.py keszit el ("Jatekadatok elokeszitese" gomb)
+# es a belole generalt kepek; mind a tools/prepare_assets.py keszit el ("Jatekadatok (2D)" es "(3D)" gomb)
 data/tiles/Tile*.png
 data/tiles/ai/
 data/tiles/masks_auto/

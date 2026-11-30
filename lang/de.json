@@ -216,5 +216,21 @@
  "nyilak: mozgatás (Shift: finom) · +/-: méret · PgUp/PgDn: döntés · R: 90° · F: illesztés a lapokra": "Pfeile: verschieben (Shift: fein) · +/-: Größe · Bild↑/Bild↓: Neigung · R: 90° · F: an Plättchen anpassen",
  "kézi": "manuell",
  "játék": "Spiel",
- "hatszögek": "Sechsecke"
+ "hatszögek": "Sechsecke",
+ "lapképek": "Plättchenbilder",
+ "térkép háttér és köd": "Kartenhintergrund und Nebel",
+ "tokenek": "Marker",
+ "3D csatatér": "3D-Schlachtfeld",
+ "Godot projekt importálása": "Godot-Projektimport",
+ "csatatér felülnézetből": "Schlachtfeld von oben",
+ "A játék nem található": "Spiel nicht gefunden",
+ "Nincs telepítve": "Nicht installiert",
+ "Telepítve: {v}": "Installiert: {v}",
+ "Frissíteni kell: {old} → {new}": "Update nötig: {old} → {new}",
+ "Hiányzik: {items}": "Fehlt: {items}",
+ "Megvan": "Vorhanden",
+ "Hiányzik a Godot (.godot-bin)": "Godot fehlt (.godot-bin)",
+ "{done}/{n} lapka kész": "{done}/{n} Plättchen fertig",
+ "mélységbecslő modell": "Tiefenmodell",
+ "Megvan ({n} lapka)": "Vorhanden ({n} Plättchen)"
 }

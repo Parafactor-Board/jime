@@ -1,15 +1,19 @@
 """Prepares everything the plugin uses from the installed game; the public repository has none of it
-(copyrighted art and the images derived from it). The launcher's "Prepare game data" button runs this.
+(copyrighted art and the images derived from it). The launcher's "Game data (2D)" button runs it with --2d,
+"Game data (3D)" without it; tools/status.py reports what is missing under the buttons.
 
     python tools/prepare_assets.py            # only what is missing (can be stopped and continued later)
+    python tools/prepare_assets.py --2d       # only the 2D map's data (minutes instead of an hour)
     python tools/prepare_assets.py --force    # everything again
     python tools/prepare_assets.py 100A 403B  # only these tiles (the game extraction steps still run if needed)
 
-1. From the game (tools/game_path.py finds it): tile art data/tiles/Tile<code>.png, the map backdrop and fog
-   data/map/, the tokens data/tokens/, the 3D battle map data/3d/battle/ and its top-down sprites data/map/battle3d/.
-2. The depth model data/models/depth_anything_v2_small.onnx (Hugging Face, checked by SHA-256).
-3. Per tile (codes: jime3d/tiles/<code>/tile.json): layout data/3d/layout_<code>.json, automatic mask
-   data/tiles/masks_auto/, material map data/tiles/material/, relief data/tiles/relief/ (about 40 s per tile).
+1. 2D, from the game (tools/game_path.py finds it): tile art data/tiles/Tile<code>.png, the map backdrop and fog
+   data/map/, the tokens data/tokens/, the battle map data/3d/battle/ with the 2D terrain pieces data/map/terrain/.
+2. 3D: the Godot import of jime3d, the battle map's top-down sprites data/map/battle3d/, the depth model
+   data/models/depth_anything_v2_small.onnx (Hugging Face, checked by SHA-256), and per tile (codes:
+   jime3d/tiles/<code>/tile.json) the layout data/3d/layout_<code>.json, automatic mask data/tiles/masks_auto/,
+   material map data/tiles/material/, relief data/tiles/relief/ (about 40 s per tile). It needs the 2D data,
+   so the 3D run makes that first.
 """
 from __future__ import annotations
 
@@ -45,20 +49,26 @@ def tile_codes() -> list[str]:
     return sorted(p.parent.name for p in (ROOT / "jime3d" / "tiles").glob("*/tile.json"))
 
 
-def game_steps(codes: list[str], force: bool) -> list[tuple[str, bool, list[str]]]:
-    """(name, needed, command); the command runs with the shared Python or Godot."""
+def game_steps(codes: list[str], force: bool) -> list[tuple[str, str, bool, list[str]]]:
+    """(name, "2d" | "3d", needed, command); the command runs with the shared Python or Godot."""
     missing_tiles = [c for c in codes if not (TILES / f"Tile{c}.png").is_file()]
     return [
-        ("lapképek", force or bool(missing_tiles), [PY, "tools/find_tile_art.py", "--export"]),
-        ("térkép háttér és köd", force or not (DATA / "map" / "middle_earth.png").is_file(), [PY, "tools/find_map_art.py"]),
-        ("tokenek", force or not any((DATA / "tokens").glob("*.png")), [PY, "tools/find_token_art.py", "--export"]),
-        ("3D csatatér", force or not (DATA / "3d" / "battle" / "index.json").is_file(), [PY, "tools/export_battle_3d.py"]),
+        ("lapképek", "2d", force or bool(missing_tiles), [PY, "tools/find_tile_art.py", "--export"]),
+        ("térkép háttér és köd", "2d", force or not (DATA / "map" / "middle_earth.png").is_file(), [PY, "tools/find_map_art.py"]),
+        ("tokenek", "2d", force or not any((DATA / "tokens").glob("*.png")), [PY, "tools/find_token_art.py", "--export"]),
+        # also the 2D terrain pieces (data/map/terrain) of the battle map
+        ("3D csatatér", "2d", force or not (DATA / "3d" / "battle" / "index.json").is_file(), [PY, "tools/export_battle_3d.py"]),
         # a fresh copy has no jime3d/.godot: without the import the class_name scripts are unknown
-        ("Godot projekt importálása", not (ROOT / "jime3d" / ".godot" / "global_script_class_cache.cfg").is_file(),
+        ("Godot projekt importálása", "3d", not (ROOT / "jime3d" / ".godot" / "global_script_class_cache.cfg").is_file(),
          [str(GODOT), "--headless", "--path", str(ROOT / "jime3d"), "--import"]),
-        ("csatatér felülnézetből", force or not (DATA / "map" / "battle3d" / "index.json").is_file(),
+        ("csatatér felülnézetből", "3d", force or not (DATA / "map" / "battle3d" / "index.json").is_file(),
          [str(GODOT), "--path", str(ROOT / "jime3d"), "--script", "res://tools/render_battle_sprites.gd"]),
     ]
+
+
+def tiles_done(codes: list[str]) -> list[str]:
+    """The tiles that have every per-tile 3D file."""
+    return [c for c in codes if all(out.is_file() for _name, out, _cmd in tile_steps(c, False))]
 
 
 def tile_steps(code: str, force: bool) -> list[tuple[str, Path, list[str]]]:
@@ -94,13 +104,16 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("codes", nargs="*")
     ap.add_argument("--force", action="store_true")
+    ap.add_argument("--2d", dest="only_2d", action="store_true", help="only the 2D map's data")
     ap.add_argument("--no-pause", action="store_true", help="no 'press Enter' at the end")
     args = ap.parse_args()
     codes = args.codes or tile_codes()
     errors = []
 
-    print("== Játékadatok előkészítése (a telepített játékból)")
-    for name, needed, cmd in game_steps(codes, args.force):
+    print("== Játékadatok előkészítése (" + ("2D" if args.only_2d else "2D és 3D") + ", a telepített játékból)")
+    for name, part, needed, cmd in game_steps(codes, args.force):
+        if args.only_2d and part != "2d":
+            continue
         if not needed:
             print(f"  {name}: megvan")
             continue
@@ -112,6 +125,8 @@ def main() -> int:
             print(f"  {name}: HIBA – {e}")
             if name == "lapképek":   # without the tile art nothing below can be made
                 return finish(errors, args.no_pause)
+    if args.only_2d:
+        return finish(errors, args.no_pause)
 
     if not MODEL.is_file():
         print("== Mélységbecslő modell letöltése (99 MB)")
@@ -121,7 +136,8 @@ def main() -> int:
             errors.append(f"modell: {e}")
             print(f"  HIBA – {e}")
 
-    todo = [c for c in codes if args.force or any(not out.is_file() for _, out, _ in tile_steps(c, False))]
+    done = set(tiles_done(codes))
+    todo = [c for c in codes if args.force or c not in done]
     print(f"== Lapok: {len(codes) - len(todo)} kész, {len(todo)} van hátra")
     started = time.time()
     for i, code in enumerate(todo, 1):

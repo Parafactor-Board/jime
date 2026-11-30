@@ -216,5 +216,21 @@
  "nyilak: mozgatás (Shift: finom) · +/-: méret · PgUp/PgDn: döntés · R: 90° · F: illesztés a lapokra": "flechas: mover (Mayús: fino) · +/-: tamaño · RePág/AvPág: inclinación · R: 90° · F: ajustar a las losetas",
  "kézi": "manual",
  "játék": "juego",
- "hatszögek": "hexágonos"
+ "hatszögek": "hexágonos",
+ "lapképek": "imágenes de losetas",
+ "térkép háttér és köd": "fondo del mapa y niebla",
+ "tokenek": "fichas",
+ "3D csatatér": "campo de batalla 3D",
+ "Godot projekt importálása": "importación del proyecto Godot",
+ "csatatér felülnézetből": "campo de batalla desde arriba",
+ "A játék nem található": "Juego no encontrado",
+ "Nincs telepítve": "No instalado",
+ "Telepítve: {v}": "Instalado: {v}",
+ "Frissíteni kell: {old} → {new}": "Hay que actualizar: {old} → {new}",
+ "Hiányzik: {items}": "Falta: {items}",
+ "Megvan": "Listo",
+ "Hiányzik a Godot (.godot-bin)": "Falta Godot (.godot-bin)",
+ "{done}/{n} lapka kész": "{done}/{n} losetas listas",
+ "mélységbecslő modell": "modelo de profundidad",
+ "Megvan ({n} lapka)": "Listo ({n} losetas)"
 }
