@@ -1,5 +1,7 @@
 {
   "id": "jime",
+  "version": "26.11.30001",
+  "repo": "Parafactor-Board/jime",
   "name": {
     "hu": "A Gyűrűk Ura – Utazások Középföldén",
     "en": "The Lord of the Rings: Journeys in Middle-earth",
@@ -20,13 +22,16 @@
   },
   "icon": "data/map/middle_earth.png",
   "actions": [
-    {"id": "narrator", "label": {"hu": "Útitárs", "en": "Companion", "de": "Weggefährte", "fr": "Compagnon",
+    {"id": "narrator",
+  "version": "26.11.30001", "label": {"hu": "Útitárs", "en": "Companion", "de": "Weggefährte", "fr": "Compagnon",
                                  "es": "Compañero", "it": "Compagno", "pl": "Towarzysz"},
      "run": "start.ps1", "args": ["-NoGame"], "default": true},
-    {"id": "game", "label": {"hu": "Játék indítása", "en": "Start game", "de": "Spiel starten", "fr": "Lancer le jeu",
+    {"id": "game",
+  "version": "26.11.30001", "label": {"hu": "Játék indítása", "en": "Start game", "de": "Spiel starten", "fr": "Lancer le jeu",
                              "es": "Iniciar juego", "it": "Avvia gioco", "pl": "Uruchom grę"},
      "run": "start_game.ps1"},
-    {"id": "install", "label": {"hu": "Bővítmény telepítése", "en": "Install mod", "de": "Mod installieren",
+    {"id": "install",
+  "version": "26.11.30001", "label": {"hu": "Bővítmény telepítése", "en": "Install mod", "de": "Mod installieren",
                                 "fr": "Installer le mod", "es": "Instalar mod", "it": "Installa mod", "pl": "Zainstaluj mod"},
      "run": "install_bridge.ps1"}
   ]
