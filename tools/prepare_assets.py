@@ -35,6 +35,9 @@ TILES = DATA / "tiles"
 MODEL = DATA / "models" / "depth_anything_v2_small.onnx"
 MODEL_URL = "https://huggingface.co/onnx-community/depth-anything-v2-small/resolve/main/onnx/model.onnx"
 MODEL_SHA256 = "afb6a5c28f3b6bf1618c6e43f02073ef9dfdc70e937502d51603e57b0a1df10c"
+GODOT_URL = "https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_win64.exe.zip"
+GODOT_SHA512 = ("83decd58fdf67b9d657958a1ae6bf1929c20785315a81effe245874cdc57acb7"
+                "09bf868e00778a96984338c1b29dafdb453c6847747694621c6ecf5da2259993")   # the release's SHA512-SUMS.txt
 
 
 def run(args: list[str], cwd: Path = ROOT) -> str:
@@ -80,11 +83,12 @@ def tile_steps(code: str, force: bool) -> list[tuple[str, Path, list[str]]]:
     ]
 
 
-def download_model() -> None:
-    MODEL.parent.mkdir(parents=True, exist_ok=True)
-    part = MODEL.with_suffix(".part")
-    digest = hashlib.sha256()
-    req = urllib.request.Request(MODEL_URL, headers={"User-Agent": "ParaFactor-Board"})
+def download(url: str, dest: Path, algorithm: str, expected: str) -> None:
+    """To dest through a .part file, only if the checksum matches."""
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    part = dest.with_name(dest.name + ".part")
+    digest = hashlib.new(algorithm)
+    req = urllib.request.Request(url, headers={"User-Agent": "ParaFactor-Board"})
     with urllib.request.urlopen(req, timeout=60) as r, open(part, "wb") as out:
         total, done = int(r.headers.get("Content-Length") or 0), 0
         while chunk := r.read(1 << 20):
@@ -93,10 +97,33 @@ def download_model() -> None:
             done += len(chunk)
             print(f"\r  {done >> 20} / {total >> 20} MB", end="", flush=True)
     print()
-    if digest.hexdigest() != MODEL_SHA256:
+    if digest.hexdigest() != expected:
         part.unlink()
-        raise RuntimeError("a letöltött modell ellenőrzőösszege nem egyezik")
-    part.replace(MODEL)
+        raise RuntimeError(f"a letöltött fájl ellenőrzőösszege nem egyezik: {url}")
+    part.replace(dest)
+
+
+def download_model() -> None:
+    download(MODEL_URL, MODEL, "sha256", MODEL_SHA256)
+
+
+def download_godot() -> None:
+    """The portable Godot into the launcher's shared .godot-bin (the zip has the normal and the console exe)."""
+    import tempfile
+    import zipfile
+    with tempfile.TemporaryDirectory() as tmp:
+        zip_path = Path(tmp) / "godot.zip"
+        download(GODOT_URL, zip_path, "sha512", GODOT_SHA512)
+        GODOT.parent.mkdir(parents=True, exist_ok=True)
+        with zipfile.ZipFile(zip_path) as z:
+            for info in z.infolist():
+                name = Path(info.filename).name
+                if name.lower().endswith(".exe"):
+                    with z.open(info) as src, open(GODOT.parent / name, "wb") as out:
+                        while chunk := src.read(1 << 20):
+                            out.write(chunk)
+    if not GODOT.is_file():
+        raise RuntimeError(f"a Godot zip-ben nincs {GODOT.name}")
 
 
 def main() -> int:
@@ -111,6 +138,13 @@ def main() -> int:
     errors = []
 
     print("== Játékadatok előkészítése (" + ("2D" if args.only_2d else "2D és 3D") + ", a telepített játékból)")
+    if not args.only_2d and not GODOT.is_file():
+        print(f"== Godot 4.7.2 letöltése (86 MB) ide: {GODOT.parent}")
+        try:
+            download_godot()
+        except (OSError, RuntimeError) as e:
+            errors.append(f"Godot: {e}")
+            print(f"  HIBA – {e}")
     for name, part, needed, cmd in game_steps(codes, args.force):
         if args.only_2d and part != "2d":
             continue

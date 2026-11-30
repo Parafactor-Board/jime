@@ -1,0 +1,7 @@
+customtkinter>=6.0
+numpy>=2.0
+Pillow>=13.0
+UnityPy>=1.25
+onnxruntime>=1.20
+imageio-ffmpeg>=0.8
+piper-tts>=1.8
