@@ -125,6 +125,8 @@ Az Útitárs felülete és a felolvasás hét nyelven működik: magyar, angol, 
 3. `Enter`: a `jime3d/calibration.json` ettől kezdve minden induláskor ugyanazt a képet adja.
 4. Ha a felbontás eltér a kalibrációétól, sárga figyelmeztetés jelenik meg.
 
+**Asztal kerete:** ha a ParaFactor Board „Asztali kijelző…” varázslójában be van állítva, mekkora részt takar az asztal a monitor széleiből (`KERET_TABLE_SCREEN`), a teljes képernyő azon a monitoron csak a látható téglalapot fedi le. Ez a Godot-nézetre és a 2D térképre egyaránt érvényes, és az ablak felül marad, hogy ott se a tálca, se más ne lógjon bele. Ha nincs kiválasztva monitor a térképnek, a térkép az asztali kijelzőre kerül. A kalibrációt a keret beállítása után végezd el, mert a látható rész mérete eltér a teljes monitorétól.
+
 ## Csatatér (Battleboard kalandok)
 
 A csatákat a játék saját 3D assetjeivel rajzolja: a táblákat a környezetükkel (erdő, szikla, város) és a tereptárgyakat (bokor, fal, tábortűz...).

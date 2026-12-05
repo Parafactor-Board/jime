@@ -59,6 +59,9 @@ var render_size := Vector2i(3840, 2160)
 var render_view: SubViewport
 var render_cam: Camera3D
 var render_frame := 0
+var table_rect := Rect2i()       # the table screen's visible part (KERET_TABLE_SCREEN), Godot screen coordinates
+var table_full := false          # "full screen" is a borderless window over table_rect
+var windowed_rect := Rect2i()    # the window before that
 
 
 func _ready() -> void:
@@ -102,8 +105,9 @@ func _ready() -> void:
 	var screen := int(settings.get("screen", -1))
 	if screen >= 0 and screen < DisplayServer.get_screen_count():
 		DisplayServer.window_set_current_screen(screen)
+	table_rect = _table_screen_rect()
 	if fullscreen:
-		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+		_set_fullscreen(true)
 
 	_build_world()
 	calib = _read_json(calib_path, {})
@@ -687,8 +691,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if k == KEY_Q and event.ctrl_pressed:
 		get_tree().quit()
 	elif k == KEY_F11:
-		var fs := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
-		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if fs else DisplayServer.WINDOW_MODE_FULLSCREEN)
+		_set_fullscreen(not _is_fullscreen())
 	elif k == KEY_P or k == KEY_SPACE:
 		animate = not animate
 		_notify(tr("Animáció: fut") if animate else tr("Animáció: szünetel"))
@@ -704,8 +707,48 @@ func _unhandled_input(event: InputEvent) -> void:
 		_notify(tr("Lapok: 2D (sík)") if flat_mode else tr("Lapok: 3D"))
 	elif calibrating:
 		_calibration_key(event)
-	elif k == KEY_ESCAPE and DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN:
+	elif k == KEY_ESCAPE and _is_fullscreen():
+		_set_fullscreen(false)
+
+
+## The ParaFactor Board launcher's table screen: the part of the table monitor its frame leaves visible. "visible"
+## is in Windows desktop pixels; Godot counts from the top-left corner of all monitors ("desktop_origin").
+func _table_screen_rect() -> Rect2i:
+	var raw := OS.get_environment("KERET_TABLE_SCREEN")
+	var data = JSON.parse_string(raw) if raw != "" else null
+	if typeof(data) != TYPE_DICTIONARY or not data.get("connected", false):
+		return Rect2i()
+	var v: Array = data.get("visible", [])
+	var o: Array = data.get("desktop_origin", [0, 0])
+	if v.size() != 4 or o.size() != 2:
+		return Rect2i()
+	return Rect2i(int(v[0]) - int(o[0]), int(v[1]) - int(o[1]), int(v[2]), int(v[3]))
+
+
+func _is_fullscreen() -> bool:
+	return table_full or DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
+
+
+## Full screen: with a table screen a borderless window over its visible part, otherwise Godot's own full screen.
+func _set_fullscreen(on: bool) -> void:
+	if not table_rect.has_area():
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if on else DisplayServer.WINDOW_MODE_WINDOWED)
+		return
+	if on == table_full:
+		return
+	if on:
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+		windowed_rect = Rect2i(DisplayServer.window_get_position(), DisplayServer.window_get_size())
+		DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_BORDERLESS, true)
+		DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_ALWAYS_ON_TOP, true)   # above a taskbar there
+		DisplayServer.window_set_position(table_rect.position)
+		DisplayServer.window_set_size(table_rect.size)
+	else:
+		DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_ALWAYS_ON_TOP, false)
+		DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_BORDERLESS, false)
+		DisplayServer.window_set_size(windowed_rect.size)
+		DisplayServer.window_set_position(windowed_rect.position)
+	table_full = on
 
 
 func _calibration_key(event: InputEventKey) -> void:

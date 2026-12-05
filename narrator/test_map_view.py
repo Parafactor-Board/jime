@@ -222,5 +222,30 @@ class ScreensTest(unittest.TestCase):
         self.assertEqual(screens.containing(3692, 680, mons), None)
 
 
+class TableScreenTest(unittest.TestCase):
+    ENV = {"KERET_TABLE_SCREEN": '{"device": "T", "connected": true, "insets": '
+                                 '{"left": 0.05, "top": 0.1, "right": 0.15, "bottom": 0}}'}
+
+    def test_only_the_table_monitor_shrinks_unevenly(self):
+        table = screens.table_screen(self.ENV)
+        mon = {"device": "T", "x": 1920, "y": 0, "w": 1920, "h": 1080, "primary": False}
+        self.assertEqual(screens.visible_area(mon, table), dict(mon, x=2016, y=108, w=1536, h=972))
+        other = dict(mon, device="O")
+        self.assertIs(screens.visible_area(other, table), other)
+
+    def test_missing_or_broken_variable(self):
+        self.assertIsNone(screens.table_screen({}))
+        self.assertIsNone(screens.table_screen({"KERET_TABLE_SCREEN": "{nem json"}))
+        self.assertIsNone(screens.table_screen({"KERET_TABLE_SCREEN": '{"device": "T"}'}))
+
+    def test_no_chosen_monitor_means_the_table_screen(self):
+        mons = [{"device": "P", "x": 0, "y": 0, "w": 1920, "h": 1080, "primary": True},
+                {"device": "T", "x": 1920, "y": 0, "w": 1920, "h": 1080, "primary": False}]
+        with mock.patch.dict("os.environ", self.ENV), mock.patch.object(screens, "monitors", return_value=mons):
+            self.assertEqual(screens.find("")["device"], "T")
+        with mock.patch.dict("os.environ", {}, clear=True), mock.patch.object(screens, "monitors", return_value=mons):
+            self.assertIsNone(screens.find(""))
+
+
 if __name__ == "__main__":
     unittest.main()

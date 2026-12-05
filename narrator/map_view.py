@@ -889,7 +889,8 @@ class MapWindow:
             self.top.attributes("-fullscreen", True)
             return
         self.top.update_idletasks()
-        self.covered_style = screens.cover(int(self.top.wm_frame(), 16), monitor)
+        area = screens.visible_area(monitor)
+        self.covered_style = screens.cover(int(self.top.wm_frame(), 16), area, topmost=area is not monitor)
 
     def _leave_fullscreen(self):
         if self.covered_style is not None:

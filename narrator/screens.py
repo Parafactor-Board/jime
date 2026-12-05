@@ -1,8 +1,16 @@
-"""Monitors of the desktop (Windows), so the map window can be put on a chosen one, e.g. the table screen."""
+"""Monitors of the desktop (Windows), so the map window can be put on a chosen one, e.g. the table screen.
+
+The table screen comes from the ParaFactor Board launcher (KERET_TABLE_SCREEN): which monitor is built into the table
+and how much of each edge the table's frame covers. Full screen on that monitor covers only its visible part.
+"""
 
 import ctypes
+import json
+import os
 import sys
 from ctypes import wintypes
+
+EDGES = ("left", "top", "right", "bottom")
 
 
 class _MonitorInfo(ctypes.Structure):
@@ -42,23 +50,30 @@ _WS_FRAME = 0x00C00000 | 0x00040000              # caption + sizing border
 _SWP_FRAMECHANGED, _SWP_NOZORDER, _SWP_NOMOVE, _SWP_NOSIZE = 0x0020, 0x0004, 0x0002, 0x0001
 
 
-def cover(hwnd, mon):
+_HWND_TOPMOST, _HWND_NOTOPMOST = -1, -2
+
+
+def cover(hwnd, mon, topmost=False):
     """Full screen on any monitor: drop the window frame and stretch it over the monitor. -> previous style.
 
-    (Tk's own -fullscreen always goes to the primary monitor on Windows.)
+    (Tk's own -fullscreen always goes to the primary monitor on Windows.) topmost: for a part of a monitor (the
+    table screen's visible area), where Windows does not hide the taskbar as it does for a whole covered monitor.
     """
     user32 = ctypes.windll.user32
     user32.GetWindowLongW.restype = ctypes.c_long
+    user32.SetWindowPos.argtypes = [wintypes.HWND, wintypes.HWND] + [ctypes.c_int] * 4 + [wintypes.UINT]
     style = user32.GetWindowLongW(hwnd, _GWL_STYLE)
     user32.SetWindowLongW(hwnd, _GWL_STYLE, style & ~_WS_FRAME)
-    user32.SetWindowPos(hwnd, 0, mon["x"], mon["y"], mon["w"], mon["h"], _SWP_FRAMECHANGED | _SWP_NOZORDER)
+    user32.SetWindowPos(hwnd, _HWND_TOPMOST if topmost else 0, mon["x"], mon["y"], mon["w"], mon["h"],
+                        _SWP_FRAMECHANGED | (0 if topmost else _SWP_NOZORDER))
     return style
 
 
 def uncover(hwnd, style):
     user32 = ctypes.windll.user32
+    user32.SetWindowPos.argtypes = [wintypes.HWND, wintypes.HWND] + [ctypes.c_int] * 4 + [wintypes.UINT]
     user32.SetWindowLongW(hwnd, _GWL_STYLE, style)
-    user32.SetWindowPos(hwnd, 0, 0, 0, 0, 0, _SWP_FRAMECHANGED | _SWP_NOZORDER | _SWP_NOMOVE | _SWP_NOSIZE)
+    user32.SetWindowPos(hwnd, _HWND_NOTOPMOST, 0, 0, 0, 0, _SWP_FRAMECHANGED | _SWP_NOMOVE | _SWP_NOSIZE)
 
 
 _WS_CHILD, _WS_POPUP = 0x40000000, 0x80000000
@@ -122,12 +137,46 @@ def fit(child, parent):
     return True
 
 
+def table_screen(environ=None):
+    """{"device", "insets": {edge: fraction}} from KERET_TABLE_SCREEN, or None when it is not set or broken."""
+    raw = (os.environ if environ is None else environ).get("KERET_TABLE_SCREEN")
+    try:
+        data = json.loads(raw) if raw else None
+    except ValueError:
+        return None
+    if not isinstance(data, dict) or not data.get("device") or not isinstance(data.get("insets"), dict):
+        return None
+    try:
+        insets = {e: min(max(float(data["insets"].get(e, 0) or 0), 0.0), 0.45) for e in EDGES}
+    except (TypeError, ValueError):
+        return None
+    return {"device": str(data["device"]), "insets": insets}
+
+
+def visible_area(mon, table=None):
+    """The part of the monitor the table's frame leaves visible (a copy of mon with x, y, w, h changed); mon itself
+    when it is not the table screen. The fractions are applied here, in this process's own coordinates."""
+    table = table_screen() if table is None else table
+    if not mon or not table or mon.get("device") != table["device"]:
+        return mon
+    i = table["insets"]
+    left, top = round(mon["w"] * i["left"]), round(mon["h"] * i["top"])
+    right, bottom = round(mon["w"] * (1 - i["right"])), round(mon["h"] * (1 - i["bottom"]))
+    return dict(mon, x=mon["x"] + left, y=mon["y"] + top, w=right - left, h=bottom - top)
+
+
 def label(index, mon):
-    return f"{index + 1}: {mon['w']}×{mon['h']}" + (" (elsődleges)" if mon["primary"] else "") + f"  {mon['device']}"
+    table = table_screen()
+    return f"{index + 1}: {mon['w']}×{mon['h']}" + (" (elsődleges)" if mon["primary"] else "") + \
+        (" (asztali kijelző)" if table and table["device"] == mon["device"] else "") + f"  {mon['device']}"
 
 
 def find(device):
-    """The monitor with this device name, the primary one if it is gone; None if none was chosen."""
+    """The monitor with this device name, the primary one if it is gone; None if none was chosen.
+    Nothing chosen but a table screen set in the launcher: the table screen."""
+    if not device:
+        table = table_screen()
+        device = table["device"] if table else ""
     if not device:
         return None
     mons = monitors()
