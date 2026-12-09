@@ -20,6 +20,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import os
+import ssl
 import subprocess
 import sys
 import time
@@ -87,13 +88,23 @@ def tile_steps(code: str, force: bool) -> list[tuple[str, Path, list[str]]]:
     ]
 
 
+def ssl_context() -> ssl.SSLContext:
+    """HTTPS checked through Windows (truststore): a fresh Windows downloads a missing root certificate only when
+    Windows itself checks, Python's own check fails there with CERTIFICATE_VERIFY_FAILED."""
+    try:
+        import truststore
+    except ImportError:
+        return ssl.create_default_context()
+    return truststore.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+
+
 def download(url: str, dest: Path, algorithm: str, expected: str) -> None:
     """To dest through a .part file, only if the checksum matches."""
     dest.parent.mkdir(parents=True, exist_ok=True)
     part = dest.with_name(dest.name + ".part")
     digest = hashlib.new(algorithm)
     req = urllib.request.Request(url, headers={"User-Agent": "ParaFactor-Board"})
-    with urllib.request.urlopen(req, timeout=60) as r, open(part, "wb") as out:
+    with urllib.request.urlopen(req, timeout=60, context=ssl_context()) as r, open(part, "wb") as out:
         total, done = int(r.headers.get("Content-Length") or 0), 0
         while chunk := r.read(1 << 20):
             out.write(chunk)

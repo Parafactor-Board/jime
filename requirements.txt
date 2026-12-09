@@ -5,3 +5,4 @@ UnityPy>=1.25
 onnxruntime>=1.20
 imageio-ffmpeg>=0.8
 piper-tts>=1.8
+truststore>=0.10
