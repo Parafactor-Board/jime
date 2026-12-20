@@ -114,6 +114,7 @@ APPEARANCES = [("dark", _("sötét")), ("light", _("világos")), ("system", _("r
 ROOT = Path(__file__).resolve().parent.parent
 BASE = Path(os.environ.get("KERET_ROOT") or ROOT.parents[1])   # a keretprogram gyökere: közös .venv és .godot-bin
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+MAP_QUALITIES = [("fast", _("Gyors")), ("balanced", _("Kiegyensúlyozott")), ("high", _("Magas"))]
 MAP_ROTATIONS = [("auto", _("Automatikus: 0° vagy 90°, amelyiken nagyobb a térkép")), ("0", _("0° (mint a játékban)")),
                  ("90", "90°"), ("180", "180°"), ("270", "270°")]
 DIM_FG = ("gray40", "gray65")
@@ -307,6 +308,14 @@ class App:
                              ("2d", _("Sima 2D térkép"))]:
             ctk.CTkRadioButton(kind, text=title, value=value, variable=self.style_var,
                                command=self.on_map_style).pack(anchor="w", pady=2)
+
+        graphics = section(f, _("3D grafika"))
+        self.quality_cb = Choice(graphics, [title for _, title in MAP_QUALITIES], on_change=self.on_graphics)
+        self.quality_cb.current([key for key, _ in MAP_QUALITIES].index(self.s.map_quality_3d))
+        self.quality_cb.pack(side="left", pady=2)
+        self.fps_var = tk.BooleanVar(value=self.s.map_fps_3d)
+        ctk.CTkCheckBox(graphics, text=_("FPS mutatása"), variable=self.fps_var,
+                        command=self.on_graphics).pack(side="left", padx=16)
 
         look = section(f, _("Kinézet"))
         self.look_vars = {}
@@ -605,15 +614,35 @@ class App:
             self.view3d = [
                 subprocess.Popen([sys.executable, str(ROOT / "narrator" / "map_export.py")], cwd=ROOT / "narrator",
                                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=NO_WINDOW),
-                subprocess.Popen([str(godot[-1]), "--path", str(ROOT / "jime3d"), "--", "--follow"], cwd=ROOT / "jime3d",
-                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=NO_WINDOW),
+                self.start_godot(godot[-1]),
             ]
             self.append_log(_("3D nézet elindítva"))
             self.root.after(1000, self.watch_3d)
-            self.root.after(300, self.embed_3d, 60)
         elif not self.view3d_on.get():
             self.stop_3d()
         set_auto_continue(self.s.events_dir, self.map_on.get() or self.view3d_on.get())
+
+    def start_godot(self, exe):
+        renderer = "forward_plus" if self.s.map_quality_3d == "high" else "mobile"
+        proc = subprocess.Popen([str(exe), "--path", str(ROOT / "jime3d"), "--rendering-method", renderer,
+                                 "--", "--follow"], cwd=ROOT / "jime3d", stdout=subprocess.DEVNULL,
+                                stderr=subprocess.DEVNULL, creationflags=NO_WINDOW)
+        self.root.after(300, self.embed_3d, proc, 60)
+        return proc
+
+    def on_graphics(self):
+        was_high = self.s.map_quality_3d == "high"
+        self.s.map_quality_3d = MAP_QUALITIES[self.quality_cb.current()][0]
+        self.s.map_fps_3d = self.fps_var.get()
+        if self.view_job is not None:
+            self.root.after_cancel(self.view_job)
+        self.save_map_view()
+        # Godot chooses the renderer at startup. Keep the live game exporter and map window running.
+        if self.view3d and was_high != (self.s.map_quality_3d == "high"):
+            old = self.view3d[1]
+            self.view3d[1] = self.start_godot(old.args[0])
+            self.map_win.unembed()
+            old.terminate()
 
     def on_map_style(self):
         self.set_setting("map_style", self.style_var.get())
@@ -621,15 +650,15 @@ class App:
             self.view3d_on.set(self.s.map_style == "3d")
             self.toggle_3d()
 
-    def embed_3d(self, tries):
+    def embed_3d(self, proc, tries):
         """Wait for the Godot window, then move it into the map window."""
-        if not self.view3d or self.map_win is None:
+        if not self.view3d or self.view3d[1] is not proc or self.map_win is None:
             return
-        hwnd = screens.process_window(self.view3d[1].pid)
+        hwnd = screens.process_window(proc.pid)
         if hwnd:
             self.map_win.embed(hwnd)
         elif tries > 0:
-            self.root.after(250, self.embed_3d, tries - 1)
+            self.root.after(250, self.embed_3d, proc, tries - 1)
         else:
             self.append_log(_("3D nézet: a Godot ablaka nem található, külön ablakban marad"))
 
@@ -709,6 +738,7 @@ class App:
         view = {"battle_zoom": self.s.map_zoom, "battle_tilt_deg": self.s.map_tilt,
                 "battle_view_rotation_deg": self.s.map_spin, "map_rotation": self.s.map_rotation,
                 "map_tokens_3d": self.s.map_tokens_3d,
+                "map_quality_3d": self.s.map_quality_3d, "map_fps_3d": self.s.map_fps_3d,
                 "dev_mode": self.s.dev_mode, "ui_language": self.s.ui_language or i18n.language()}
         if all(data.get(k) == v for k, v in view.items()):
             return

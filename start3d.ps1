@@ -1,7 +1,9 @@
 ﻿param(
     [switch]$Windowed,
     [switch]$Calibrate,
-    [string]$File = ""
+    [string]$File = "",
+    [ValidateSet("fast", "balanced", "high")][string]$Quality = "balanced",
+    [switch]$ShowFPS
 )
 # 3D térkép: a Python adapter (narrator\map_export.py) követi a játékot és írja a data\3d\layout.json-t,
 # a Godot nézet (jime3d\) ezt olvassa. -File: felvett játék végállapota követés helyett.
@@ -21,7 +23,9 @@ if ($File) { $exportArgs += @("--file", "`"$File`"") }
 Write-Host "Elrendezes-adapter inditasa (data\3d\layout.json)"
 Start-Process -FilePath $python -ArgumentList $exportArgs -WorkingDirectory "$root\narrator" -WindowStyle Minimized
 
-$godotArgs = @("--path", "`"$root\jime3d`"", "--")
+$renderer = if ($Quality -eq "high") { "forward_plus" } else { "mobile" }
+$godotArgs = @("--path", "`"$root\jime3d`"", "--rendering-method", $renderer, "--", "--quality=$($Quality.ToLowerInvariant())")
+if ($ShowFPS) { $godotArgs += "--show-fps" }
 if (-not $Windowed) { $godotArgs += "--fullscreen" }
 if ($Calibrate) { $godotArgs += "--calibrate" }
 Write-Host "3D terkep indul. F2 kalibracio, P animacio szunet, F3 3D/2D, Ctrl+Q kilepes"

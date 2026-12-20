@@ -30,6 +30,7 @@ Az asztali, rögzített kamerás 3D nézetnek (`start3d.ps1`) nincs gombja, kéz
 ```powershell
 .\start3d.ps1                       # adapter követi a játékot + 3D térkép teljes képernyőn
 .\start3d.ps1 -Windowed -Calibrate  # ablakban, kalibrációs módban
+.\start3d.ps1 -Quality fast -ShowFPS  # fast, balanced (alapértelmezett) vagy high
 .\start3d.ps1 -File "...\events_20261122_170743.jsonl"
 ```
 
@@ -143,6 +144,14 @@ A GUI Térkép fülén a „Térkép típusa” választja ki, mi jelenjen meg a
 - **Animált 3D térkép** (`"3d"`, ez az alapértelmezett): a térképablak megnyitásakor együtt indul a `map_export.py` és a Godot-ablak, és ez utóbbi a 2D rajz helyére kerül. A lapkák a domborműves változatok (`jime3d/tiles/<kód>/tile.json`, `"style": "relief"`, mind a 120 lapra), ringó lombbal, vízzel és fáklyákkal.
 - **Sima 2D térkép** (`"2d"`): a korábbi, változatlan 2D rajz.
 Menet közben is lehet váltani. A térképablak bezárása a 3D nézetet is leállítja. Ha a Godot nem indul el, a 2D rajz marad.
+
+**Térkép → 3D grafika:** az „FPS mutatása” kapcsoló a 3D nézet jobb felső sarkában jelzi a képkockasebességet. A választott minőséget és a kapcsoló állapotát az Útitárs megjegyzi.
+
+- **Gyors:** Mobile, 70%-os belső felbontás, élsimítás és dinamikus árnyékok nélkül.
+- **Kiegyensúlyozott** (alapértelmezett): Mobile, 85%-os belső felbontás, 2× MSAA és egyszerű árnyékok.
+- **Magas:** az eredeti Forward+ nézet teljes felbontásban, alapból 4× MSAA-val, lágy árnyékokkal és SSAO-val.
+
+A Gyors és a Kiegyensúlyozott mód között a váltás élőben történik. A Magas módra vagy onnan visszaváltva az Útitárs automatikusan újraindítja a 3D nézetet a másik renderelővel. A kalibrációt, a feliratok felbontását és a sima 2D térképet a minőségváltás nem érinti.
 
 A térképablakban a Godot `--follow` kapcsolóval fut. A hatszöges lapkatérkép ilyenkor mindig **felülnézet**, és a 2D térképhez hasonlóan a kaland összes lapjára illeszkedik (a már ismert, de még rejtett lapokra is, így felfedéskor nem ugrik). A forgatás a Térkép fül „Tájolás” beállítása (`settings.json` → `map_rotation`), a nagyítás a „Nagyítás” csúszka. A kalibráció és a túlcsordulás-jelzés ilyenkor nem számít. Döntött 3D nézet csak a csatatáblán van. Az asztali, rögzített kamerás használat (`start3d.ps1`) változatlan.
 

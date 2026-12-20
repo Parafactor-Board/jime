@@ -5,7 +5,7 @@ extends Node3D
 ## Ctrl+Q kilépés. Csatában: görgő nagyítás, jobb gombos húzás forgatás, középső gomb alaphelyzet. Kalibrációban: nyilak mozgatás, +/- méret, PgUp/PgDn döntés, R 90° forgatás,
 ## F illesztés a látható lapokra, Enter mentés, Esc elvetés.
 ## Parancssor (a "--" után): --fullscreen --layout=PATH --calibration=PATH --calibrate --fit-calibration --flat
-## --paused --screenshot=PATH [--frames=N] --render-frames=DIR [--render-size=WxH] --follow
+## --paused --screenshot=PATH [--frames=N] --render-frames=DIR [--render-size=WxH] --follow --quality=fast|balanced|high --show-fps
 ## --follow (a mesélő térképablakában): a lapkatérkép felülnézetből mindig a kaland összes lapjára illeszkedik, mint a
 ## 2D térkép (settings.json "map_rotation": "auto" | "0" | "90" | "180" | "270", "battle_zoom" = a térkép nagyítása);
 ## a kalibráció ilyenkor nem számít. A csata a saját döntött nézetét használja.
@@ -23,6 +23,9 @@ var saved_calib := {}
 
 var camera: Camera3D
 var sun: DirectionalLight3D
+var world_env: Environment
+var quality_override := ""
+var show_fps := false
 var overlay: Control
 var tiles_root: Node3D
 var map_tokens_root: Node3D
@@ -104,6 +107,10 @@ func _ready() -> void:
 			refit = true
 		elif arg == "--follow":
 			follow = true
+		elif arg.begins_with("--quality="):
+			quality_override = arg.trim_prefix("--quality=")
+		elif arg == "--show-fps":
+			show_fps = true
 
 	var screen := int(settings.get("screen", -1))
 	if screen >= 0 and screen < DisplayServer.get_screen_count():
@@ -193,22 +200,36 @@ func _read_json(path: String, fallback) -> Variant:
 	return d if typeof(d) == TYPE_DICTIONARY else fallback
 
 
+## Csak a 3D jelenet belső felbontása változik, a kalibráció és a feliratok pixelmérete nem.
+func _apply_graphics() -> void:
+	var quality := quality_override
+	if quality.is_empty():
+		quality = str(settings.get("map_quality_3d", "balanced")) if follow else "high"
+	var high := quality == "high"
+	var fast := quality == "fast"
+	var viewport := get_viewport()
+	viewport.scaling_3d_scale = 1.0 if high else (0.7 if fast else 0.85)
+	var samples := int(settings.get("msaa", 4)) if high else (0 if fast else 2)
+	match samples:
+		2: viewport.msaa_3d = Viewport.MSAA_2X
+		4: viewport.msaa_3d = Viewport.MSAA_4X
+		8: viewport.msaa_3d = Viewport.MSAA_8X
+		_: viewport.msaa_3d = Viewport.MSAA_DISABLED
+	world_env.ssao_enabled = high and bool(settings.get("ambient_occlusion", true))
+	sun.shadow_enabled = not fast
+	sun.light_angular_distance = float(settings.get("lighting", {}).get("sun_softness_deg", 0.0)) if high else 0.0
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if high else DirectionalLight3D.SHADOW_ORTHOGONAL
+
+
 func _build_world() -> void:
-	match int(settings.get("msaa", 4)):
-		2:
-			get_viewport().msaa_3d = Viewport.MSAA_2X
-		4:
-			get_viewport().msaa_3d = Viewport.MSAA_4X
-		8:
-			get_viewport().msaa_3d = Viewport.MSAA_8X
 	var env := Environment.new()
+	world_env = env
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = BG
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(1, 0.97, 0.9)
 	env.ambient_light_energy = 0.38
 	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
-	env.ssao_enabled = bool(settings.get("ambient_occlusion", true))
 	env.ssao_radius = 0.5
 	env.ssao_intensity = 1.6
 	_apply_lighting(env)
@@ -218,11 +239,10 @@ func _build_world() -> void:
 
 	sun = DirectionalLight3D.new()
 	sun.light_energy = float(settings.get("lighting", {}).get("sun_energy", 1.02))
-	sun.light_angular_distance = float(settings.get("lighting", {}).get("sun_softness_deg", 0.0))
 	sun.light_color = Color(str(settings.get("lighting", {}).get("sun_color", "#fff5e0")))
-	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 120.0
 	sun.rotation_degrees = Vector3(-38, -135, 0)
+	_apply_graphics()
 	add_child(sun)
 
 	tiles_root = Node3D.new()
@@ -343,7 +363,10 @@ func _poll_settings() -> void:
 	var fresh = JSON.parse_string(body)
 	if not fresh is Dictionary or fresh.is_empty():
 		return
+	var quality_changed: bool = fresh.get("map_quality_3d") != settings.get("map_quality_3d")
 	settings = fresh
+	if follow and quality_changed and quality_override.is_empty():
+		_apply_graphics()
 	_update_map_tokens_visibility()
 	if battle.active():
 		_fit_battle()

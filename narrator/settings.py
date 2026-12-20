@@ -33,6 +33,8 @@ class Settings:
     narration_language: str = "auto"  # language of the read-out text: "auto" (detected from the game text) or a code
     map_window: bool = False       # test feature: live map in its own window
     map_style: str = "3d"          # "3d": animated relief tiles (Godot, jime3d) in the map window; "2d": plain 2D drawing
+    map_quality_3d: str = "balanced"  # fast / balanced (Mobile) / high (Forward+)
+    map_fps_3d: bool = False
     map_geometry: str = ""
     map_rotation: str = "auto"     # "auto" (0° or 90°, whichever is bigger) or "0" / "90" / "180" / "270"
     map_fullscreen: bool = False
@@ -73,6 +75,8 @@ class Settings:
             for k, v in data.items():
                 if hasattr(s, k) and not k.startswith("_"):
                     setattr(s, k, v)
+        if s.map_quality_3d not in ("fast", "balanced", "high"):
+            s.map_quality_3d = "balanced"
         if not s.key:
             s.key = os.environ.get("TTS_API_KEY", "")
         return s

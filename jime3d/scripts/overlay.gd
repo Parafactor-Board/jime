@@ -19,6 +19,10 @@ func _text(pos: Vector2, s: String, col := Color(0.92, 0.88, 0.78), size := 15) 
 func _draw() -> void:
 	if main == null or main.camera == null:
 		return
+	if main.show_fps or (main.follow and main.settings.get("map_fps_3d", false)):
+		var fps := "%d FPS" % Engine.get_frames_per_second()
+		var width := font.get_string_size(fps, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
+		_text(Vector2(size.x - width - 14, 24), fps)
 	var y := 24.0
 	if not main.errors.is_empty():
 		for e in main.errors:
