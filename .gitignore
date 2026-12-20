@@ -30,5 +30,9 @@ jime3d/.godot/
 data/jime.db*
 data/3d/layout*.json
 narrator/settings.json
+narrator/egyeni/
+tts-server/.env
+tts-server/cache/
+jime-*.zip
 collector/*.log
 /map_view.py

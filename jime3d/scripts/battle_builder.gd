@@ -24,6 +24,7 @@ var warnings := PackedStringArray()
 
 static var _scenes := {}
 static var _face_shader: Shader
+static var _map_face_shader: Shader
 
 
 func _init(data: String, parent: Node3D) -> void:
@@ -98,37 +99,47 @@ func _token(t: Dictionary) -> void:
 		return
 	if cur != null:
 		cur.node.queue_free()
+	var node := make_token(t, data_dir)
+	root.add_child(node)
+	tokens[t.id] = {"sig": sig, "node": node}
+
+
+## A lapkatérképen a jelző arca a domborzat és a tereptárgyak fölé rajzolódik.
+static func make_token(t: Dictionary, data: String, on_map := false) -> Node3D:
 	var size := float(t.size)
 	var square := bool(t.get("square", false))
 	var node := Node3D.new()
 	node.name = "Tok_%s" % str(t.id)
-	var body := MeshInstance3D.new()
-	var rim := StandardMaterial3D.new()
-	rim.albedo_color = Color8(34, 30, 26)
-	rim.roughness = 0.7
-	if square:
-		var box := BoxMesh.new()
-		box.size = Vector3(size * 0.97, TOKEN_THICKNESS, size * 0.97)
-		box.material = rim
-		body.mesh = box
-	else:
-		var disc := CylinderMesh.new()
-		disc.top_radius = size / 2.0
-		disc.bottom_radius = size / 2.0
-		disc.height = TOKEN_THICKNESS
-		disc.radial_segments = 48
-		disc.material = rim
-		body.mesh = disc
-	body.position.y = TOKEN_THICKNESS / 2.0
-	node.add_child(body)
+	if not on_map:
+		var body := MeshInstance3D.new()
+		var rim := StandardMaterial3D.new()
+		rim.albedo_color = Color8(34, 30, 26)
+		rim.roughness = 0.7
+		if square:
+			var box := BoxMesh.new()
+			box.size = Vector3(size * 0.97, TOKEN_THICKNESS, size * 0.97)
+			box.material = rim
+			body.mesh = box
+		else:
+			var disc := CylinderMesh.new()
+			disc.top_radius = size / 2.0
+			disc.bottom_radius = size / 2.0
+			disc.height = TOKEN_THICKNESS
+			disc.radial_segments = 48
+			disc.material = rim
+			body.mesh = disc
+		body.position.y = TOKEN_THICKNESS / 2.0
+		node.add_child(body)
 	var face := MeshInstance3D.new()
 	var quad := QuadMesh.new()
 	quad.size = Vector2(size, size)
 	quad.orientation = PlaneMesh.FACE_Y
 	var mat := ShaderMaterial.new()
-	mat.shader = _token_shader()
+	mat.shader = _token_shader(on_map)
+	if on_map:
+		mat.render_priority = 10
 	var art := str(t.get("art", "")) if t.get("art") != null else ""
-	var tex := TileBuilder.texture_of(data_dir.path_join(art)) if art != "" else null
+	var tex := TileBuilder.texture_of(data.path_join(art)) if art != "" else null
 	mat.set_shader_parameter("has_face", tex != null)
 	if tex != null:
 		mat.set_shader_parameter("face", tex)
@@ -137,17 +148,16 @@ func _token(t: Dictionary) -> void:
 	mat.set_shader_parameter("tint", Color(str(t.get("color", "#cccccc"))))
 	quad.material = mat
 	face.mesh = quad
-	face.position.y = TOKEN_THICKNESS + 0.002
+	face.position.y = 0.002 if on_map else TOKEN_THICKNESS + 0.002
 	face.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	node.add_child(face)
 	node.position = Vector3(float(t.x), 0.0, -float(t.y))
 	node.rotation.y = deg_to_rad(float(t.rotation_deg))
 	node.visible = bool(t.get("visible", true))
-	root.add_child(node)
-	tokens[t.id] = {"sig": sig, "node": node}
+	return node
 
 
-static func _token_shader() -> Shader:
+static func _token_shader(on_map: bool) -> Shader:
 	if _face_shader == null:
 		_face_shader = Shader.new()
 		_face_shader.code = """
@@ -167,6 +177,13 @@ void fragment() {
 	ROUGHNESS = 0.75;
 }
 """
+	if on_map:
+		if _map_face_shader == null:
+			_map_face_shader = Shader.new()
+			_map_face_shader.code = _face_shader.code.replace(
+				"shader_type spatial;", "shader_type spatial;\nrender_mode unshaded, depth_test_disabled, depth_draw_never;") \
+				.replace("ROUGHNESS = 0.75;", "ALPHA = 1.0;")
+		return _map_face_shader
 	return _face_shader
 
 

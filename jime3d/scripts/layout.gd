@@ -10,12 +10,12 @@ static func _num(v) -> bool:
 
 
 ## -> {"tiles": Array[Dictionary], "errors": PackedStringArray, "raw": Dictionary}
-static func load_file(path: String) -> Dictionary:
-	var out := {"tiles": [], "errors": PackedStringArray(), "raw": {}}
-	if not FileAccess.file_exists(path):
+static func parse(body: String, path: String) -> Dictionary:
+	var out := {"tiles": [], "map_tokens": [], "errors": PackedStringArray(), "raw": {}}
+	if body.is_empty() and not FileAccess.file_exists(path):
 		out.errors.append("nincs elrendezésfájl: %s" % path)
 		return out
-	var data = JSON.parse_string(FileAccess.get_file_as_string(path))
+	var data = JSON.parse_string(body)
 	if typeof(data) != TYPE_DICTIONARY:
 		out.errors.append("hibás JSON: %s" % path)
 		return out
@@ -39,6 +39,18 @@ static func load_file(path: String) -> Dictionary:
 			continue
 		seen[t.id] = true
 		out.tiles.append(t)
+	var tokens = data.get("map_tokens", [])
+	if typeof(tokens) != TYPE_ARRAY:
+		out.errors.append("a 'map_tokens' nem lista")
+		return out
+	seen.clear()
+	for i in tokens.size():
+		var t = tokens[i]
+		if not _valid_token(t) or seen.has(t.id):
+			out.errors.append("map_tokens[%d]: érvénytelen vagy ismétlődő jelző" % i)
+			continue
+		seen[t.id] = true
+		out.map_tokens.append(t)
 	return out
 
 
@@ -78,3 +90,12 @@ static func validate_tile(t) -> String:
 ## Változásérzékeléshez: ha ez nem változik, a lap csomópontja érintetlen marad.
 static func signature(t: Dictionary) -> String:
 	return JSON.stringify([t.code, t.get("texture"), t.x, t.y, t.rotation_deg, t.hexes, t.get("spaces", []), t.get("uv")])
+
+
+static func _valid_token(t) -> bool:
+	if typeof(t) != TYPE_DICTIONARY:
+		return false
+	for key in ["id", "x", "y", "size", "rotation_deg"]:
+		if not _num(t.get(key)):
+			return false
+	return t.size > 0.0

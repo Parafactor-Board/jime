@@ -311,6 +311,7 @@ class App:
         look = section(f, _("Kinézet"))
         self.look_vars = {}
         for attr, title in [("map_fog", _("Köd a rejtett lapkák fölött (mint a játékban)")),
+                            ("map_tokens_3d", _("Jelzők az animált 3D térképen")),
                             ("map_backdrop", _("Háttérkép (a játék bőr és Középfölde-térkép háttere)")),
                             ("map_battle_3d", _("3D csatatér: a játék 3D táblái és tereptárgyai felülnézetből "
                                               "(kikapcsolva: 2D zsetonok)"))]:
@@ -671,11 +672,16 @@ class App:
             self.monitor_cb.current(index)
 
     def on_map_look(self):
+        tokens_changed = self.s.map_tokens_3d != self.look_vars["map_tokens_3d"].get()
         for attr, var in self.look_vars.items():
             self.set_setting(attr, var.get())
         if self.map_win is not None:
             self.map_win.fog_on, self.map_win.backdrop_on = self.s.map_fog, self.s.map_backdrop
             self.map_win.battle_3d = self.s.map_battle_3d
+        if tokens_changed:
+            if self.view_job is not None:
+                self.root.after_cancel(self.view_job)
+            self.save_map_view()
 
     def on_map_view(self, *_, save=True):
         zoom, tilt, spin = round(self.zoom_var.get()) / 100.0, round(self.tilt_var.get()), round(self.spin_var.get())
@@ -702,6 +708,7 @@ class App:
             return
         view = {"battle_zoom": self.s.map_zoom, "battle_tilt_deg": self.s.map_tilt,
                 "battle_view_rotation_deg": self.s.map_spin, "map_rotation": self.s.map_rotation,
+                "map_tokens_3d": self.s.map_tokens_3d,
                 "dev_mode": self.s.dev_mode, "ui_language": self.s.ui_language or i18n.language()}
         if all(data.get(k) == v for k, v in view.items()):
             return

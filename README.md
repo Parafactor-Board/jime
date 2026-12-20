@@ -4,23 +4,35 @@ A companion for the digital app of *The Lord of the Rings: Journeys in Middle-ea
 
 - **Companion (Útitárs):** reads the game's texts aloud (narration, character speech with a separate voice per character type, instructions, choices) in 7 languages, with several speech backends (own XTTS server, Piper, Windows voices, OpenAI-compatible servers, cloud services).
 - **Live 2D map** of the explored tiles, optionally on a separate monitor.
-- **Animated 3D map** (Godot 4) with a fixed, calibrated camera for a table monitor with physical miniatures.
+- **Animated 3D map** (Godot 4) with a calibrated camera for a table monitor and optional live tokens. Toggle the tokens under **Map → Appearance** without changing the 2D map or battle board.
 - **Battle board** for battleboard adventures.
 
 The game reports its state through a small BepInEx mod (`JimeBridge`), which writes events to a JSONL file that the Companion and the maps follow.
 
 ## Installation
 
-1. Install [ParaFactor Board](https://github.com/Parafactor-Board/board) and clone this repository into its `plugins/jime/` folder:
+1. In [ParaFactor Board](https://github.com/Parafactor-Board/board), choose **Install games…** and install **Journeys in Middle-earth**. For development, clone the repository into the launcher's data folder instead:
    ```powershell
    git clone https://github.com/Parafactor-Board/jime.git plugins\jime
    ```
-2. Python packages in the shared `.venv`: `numpy Pillow requests UnityPy onnxruntime customtkinter`.
+2. The launcher installs the packages listed in `requirements.txt` into its shared Python environment when you first start a plugin action.
 3. In the launcher, press **Install mod** on the JiME card (`install_bridge.ps1`). It finds the game in your Steam libraries (or use `-GameDir "<folder>"`), downloads and unpacks BepInEx 5.4.23.3 (x86) if it is missing, and copies `JimeBridge\JimeBridge.dll` into `BepInEx\plugins`. The game must not be running.
 4. Press **Game data (2D)** once (`tools/prepare_assets.py --2d`, see below). The 2D map needs it; the Companion's narration works without it. For the animated 3D map press **Game data (3D)** as well.
 5. **Companion** starts the narrator and the data collector, **Start game** starts the game through Steam.
 
 Under the buttons the launcher shows what is ready (`tools/status.py`): whether the mod in the game is this plugin's `JimeBridge.dll` (installed version, or "update needed: old → new"), and what the 2D and 3D game data still miss.
+
+## XTTS streaming
+
+The Companion can start playing the first sentence while the XTTS server is still generating audio. Older servers and lines with voice effects continue to use WAV playback.
+
+If you host the included server, check that your GPU and driver support the new CUDA 13.0 image. Run `docker compose up -d --build` in `tts-server/` on the server machine, then reconnect the Companion. A streaming server reports `"pcm_stream": true` at `/health`.
+
+## Moving to another computer
+
+With ParaFactor Board 26.12.20001 or later, close the game and Companion and click **Export…** on the game card. Install the plugin on the other computer and use **Import…** to load your ZIP. The launcher backs up and replaces matching files and databases rather than merging them.
+
+Keep your archive private: it may include game assets, narration history and voice samples. API keys and passwords are not exported. The Steam game, mod and Godot runtime are installed separately.
 
 ## Game data
 

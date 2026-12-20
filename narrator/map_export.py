@@ -72,7 +72,37 @@ class LayoutBuilder:
         }
         if self.state.boards:
             out["battle"] = battle_entry(self.state)
+        else:
+            out["map_tokens"] = map_tokens(self.state, tiles, restricted=bool(only) or limit is not None)
         return out
+
+
+def token_entry(state, tid, tok):
+    kind = tok.get("kind") or ""
+    name = TOKEN_ART.get(kind)
+    square = name in TOKEN_FACE_ROWS
+    return {"id": tid, "kind": kind, "x": tok["pos"][0], "y": tok["pos"][1],
+            "art": f"tokens/{name}.png" if name and (TOKENS_DIR / f"{name}.png").is_file() else None,
+            "face_v": TOKEN_FACE_ROWS.get(name, TOKEN_FACE_ROWS_ROUND) / 128,
+            "square": square, "size": EXPLORE_SIZE if square else HEX_R * TOKEN_SIZE,
+            "rotation_deg": state.token_angle(tok), "color": TOKENS.get(kind, ("", "#cccccc"))[1],
+            "visible": bool(tok.get("visible"))}
+
+
+def map_tokens(state, tiles, restricted=False):
+    """Only live, visible tokens. During a partial replay, only those on included, revealed tiles."""
+    shown = {tile["id"] for tile in tiles if tile["visible"]}
+    if not shown:
+        return []
+    centres = [(tid, p) for tid, t in state.tiles.items() for p in state.hex_centres(t)[0]] if restricted else []
+    out = []
+    for tid, tok in state.tokens.items():
+        if not tok.get("visible") or not tok.get("pos"):
+            continue
+        if restricted and (not centres or min(centres, key=lambda it: math.dist(it[1], tok["pos"]))[0] not in shown):
+            continue
+        out.append(token_entry(state, tid, tok))
+    return out
 
 
 def battle_entry(state):
@@ -87,14 +117,7 @@ def battle_entry(state):
             terrain.append({"id": tid, "kind": kind, "name": tok.get("name"), "x": tok["pos"][0], "y": tok["pos"][1],
                             "rotation_deg": state.terrain_rotation(tok), "visible": bool(tok.get("visible"))})
             continue
-        name = TOKEN_ART.get(kind)
-        square = name in TOKEN_FACE_ROWS
-        tokens.append({"id": tid, "kind": kind, "x": tok["pos"][0], "y": tok["pos"][1],
-                       "art": f"tokens/{name}.png" if name and (TOKENS_DIR / f"{name}.png").is_file() else None,
-                       "face_v": TOKEN_FACE_ROWS.get(name, TOKEN_FACE_ROWS_ROUND) / 128,
-                       "square": square, "size": EXPLORE_SIZE if square else HEX_R * TOKEN_SIZE,
-                       "rotation_deg": state.token_angle(tok), "color": TOKENS.get(kind, ("", "#cccccc"))[1],
-                       "visible": bool(tok.get("visible"))})
+        tokens.append(token_entry(state, tid, tok))
     return {
         "scene": state.battle_scene or "forest",
         "board_size": BOARD_SIZE,
@@ -198,6 +221,14 @@ def validate_layout(layout):
                   and isinstance(off, list) and len(off) == 2 and all(map(_num, off)))
             if not ok or abs(a[0][0] * a[1][1] - a[0][1] * a[1][0]) < 1e-12:
                 errors.append(f"{where}: érvénytelen uv-transzformáció")
+    map_entries = layout.get("map_tokens", [])
+    if not isinstance(map_entries, list):
+        errors.append("map_tokens: nem lista")
+    else:
+        for i, t in enumerate(map_entries):
+            if not isinstance(t, dict) or type(t.get("id")) is not int \
+                    or not all(_num(t.get(k)) for k in ("x", "y", "size", "rotation_deg")) or t["size"] <= 0:
+                errors.append(f"map_tokens[{i}]: érvénytelen jelző")
     battle = layout.get("battle")
     if battle is not None:
         if not isinstance(battle, dict) or not isinstance(battle.get("boards"), list) \

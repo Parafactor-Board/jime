@@ -6,12 +6,14 @@ import os
 import re
 import threading
 import wave
+from contextlib import closing
 from pathlib import Path
 
 import numpy as np
 import torch
+from anyio import CancelScope, to_thread
 from fastapi import Depends, FastAPI, Header, HTTPException
-from fastapi.responses import Response
+from fastapi.responses import Response, StreamingResponse
 from pydantic import BaseModel, Field
 from TTS.api import TTS
 
@@ -23,13 +25,22 @@ DEFAULT_LANGUAGE = os.environ.get("TTS_DEFAULT_LANGUAGE", "hu")
 API_KEY = os.environ.get("TTS_API_KEY", "")
 AUDIO_EXTS = {".wav", ".mp3", ".flac", ".ogg"}
 SENTENCE_PAUSE_S = float(os.environ.get("TTS_SENTENCE_PAUSE", "0.25"))
+PCM_BLOCK = 8192
 _SENTENCE_RE = re.compile(r"(?<=[.!?…])[\"'”»)]*\s+|\n+")
 _CLAUSE_RE = re.compile(r"(?<=[,;:–—])\s+")
 
 app = FastAPI(title="JiME XTTS")
 _lock = threading.Lock()
 _latents = {}
-_device = "cuda" if torch.cuda.is_available() else "cpu"
+if not torch.cuda.is_available():
+    raise RuntimeError("CUDA GPU is not available")
+
+_device = "cuda"
+
+print(f"PyTorch: {torch.__version__}")
+print(f"CUDA: {torch.version.cuda}")
+print(f"GPU: {torch.cuda.get_device_name(0)}")
+print(f"GPU architectures: {torch.cuda.get_arch_list()}")
 _tts = TTS(MODEL_NAME).to(_device)
 _model = _tts.synthesizer.tts_model
 _sample_rate = _tts.synthesizer.output_sample_rate
@@ -88,14 +99,17 @@ def conditioning(voice):
     return gpt_cond_latent, speaker_embedding
 
 
-def to_wav_bytes(samples):
-    pcm = (np.clip(np.asarray(samples, dtype=np.float32), -1.0, 1.0) * 32767).astype(np.int16)
+def to_pcm(samples):
+    return (np.clip(np.asarray(samples, dtype=np.float32), -1.0, 1.0) * 32767).astype("<i2").tobytes()
+
+
+def to_wav_bytes(pcm):
     buf = io.BytesIO()
     with wave.open(buf, "wb") as wf:
         wf.setnchannels(1)
         wf.setsampwidth(2)
         wf.setframerate(_sample_rate)
-        wf.writeframes(pcm.tobytes())
+        wf.writeframes(pcm)
     return buf.getvalue()
 
 
@@ -126,23 +140,42 @@ def split_text(text, limit):
     return chunks
 
 
-def synthesize(req: SpeechRequest):
+def cache_path(req):
     files = voice_files(req.voice)
     voice_stamp = "|".join(f"{f.name}:{f.stat().st_mtime}" for f in files)
     key = hashlib.sha256(
         f"{MODEL_NAME}|{req.voice}|{voice_stamp}|{req.language}|{req.speed}|{req.temperature}|{req.text}".encode()
     ).hexdigest()
-    cache_file = CACHE_DIR / f"{key}.wav"
-    if cache_file.is_file():
-        return cache_file.read_bytes(), True
+    return CACHE_DIR / f"{key}.wav"
 
+
+def speech_chunks(req):
     limit = _model.tokenizer.char_limits.get(req.language, 250)
     chunks = split_text(req.text, limit)
     if not chunks:
         raise HTTPException(status_code=400, detail="empty text")
-    pause = np.zeros(int(_sample_rate * SENTENCE_PAUSE_S), dtype=np.float32)
+    return chunks
+
+
+def save_audio(cache_file, pcm):
+    # Both synthesis paths write under _lock; readers only ever see a complete WAV.
+    audio = to_wav_bytes(pcm)
+    tmp = cache_file.with_suffix(".tmp")
+    tmp.write_bytes(audio)
+    tmp.replace(cache_file)
+    return audio
+
+
+def synthesize(req: SpeechRequest):
+    cache_file = cache_path(req)
+    if cache_file.is_file():
+        return cache_file.read_bytes(), True
+    chunks = speech_chunks(req)
+    pause = bytes(int(_sample_rate * SENTENCE_PAUSE_S) * 2)
     pieces = []
     with _lock:
+        if cache_file.is_file():
+            return cache_file.read_bytes(), True
         gpt_cond_latent, speaker_embedding = conditioning(req.voice)
         for i, chunk in enumerate(chunks):
             out = _model.inference(
@@ -156,18 +189,90 @@ def synthesize(req: SpeechRequest):
             )
             if i:
                 pieces.append(pause)
-            pieces.append(np.asarray(out["wav"], dtype=np.float32).reshape(-1))
-    audio = to_wav_bytes(np.concatenate(pieces))
-    tmp = cache_file.with_suffix(".tmp")
-    tmp.write_bytes(audio)
-    tmp.replace(cache_file)
-    return audio, False
+            pieces.append(to_pcm(out["wav"]))
+        return save_audio(cache_file, b"".join(pieces)), False
+
+
+def cached_pcm(cache_file):
+    with wave.open(str(cache_file), "rb") as wav:
+        while pcm := wav.readframes(PCM_BLOCK // 2):
+            yield pcm
+
+
+def stream_pcm(req, chunks, cache_file):
+    if not cache_file.is_file():
+        with _lock:
+            if not cache_file.is_file():
+                pcm = bytearray()
+                latent, embedding = conditioning(req.voice)
+                for i, chunk in enumerate(chunks):
+                    if i:
+                        pause = bytes(int(_sample_rate * SENTENCE_PAUSE_S) * 2)
+                        if pause:
+                            pcm.extend(pause)
+                            yield pause
+                    with closing(_model.inference_stream(
+                        chunk, req.language, latent, embedding, temperature=req.temperature, speed=req.speed,
+                        enable_text_splitting=False,
+                    )) as stream:
+                        for audio in stream:
+                            piece = to_pcm(audio.detach().cpu().numpy())
+                            if piece:
+                                pcm.extend(piece)
+                                yield piece
+                if pcm:
+                    save_audio(cache_file, pcm)
+                return
+    yield from cached_pcm(cache_file)
+
+
+class PcmResponse(StreamingResponse):
+    def __init__(self, chunks):
+        self.chunks = chunks
+        super().__init__(chunks, media_type="application/octet-stream", headers={
+            "X-PCM-Format": "s16le-mono", "X-Sample-Rate": str(_sample_rate), "X-Accel-Buffering": "no",
+        })
+
+    async def stream_response(self, send):
+        try:
+            await super().stream_response(send)
+        finally:
+            # A skip/disconnect must close the model generator and release the GPU lock.
+            with CancelScope(shield=True):
+                await to_thread.run_sync(self.chunks.close)
 
 
 @app.get("/health")
 def health():
-    return {"status": "ok", "device": _device, "model": MODEL_NAME, "voices": list_voices()}
+    free_memory, total_memory = torch.cuda.mem_get_info(0)
 
+    return {
+        "status": "ok",
+        "device": _device,
+        "model": MODEL_NAME,
+        "voices": list_voices(),
+        "pcm_stream": True,
+        "torch_version": torch.__version__,
+        "cuda_version": torch.version.cuda,
+        "gpu": {
+            "name": torch.cuda.get_device_name(0),
+            "compute_capability": ".".join(
+                map(str, torch.cuda.get_device_capability(0))
+            ),
+            "memory_total_mb": round(total_memory / 1024**2),
+            "memory_free_mb": round(free_memory / 1024**2),
+            "memory_used_mb": round(
+                (total_memory - free_memory) / 1024**2
+            ),
+            "memory_allocated_mb": round(
+                torch.cuda.memory_allocated(0) / 1024**2
+            ),
+            "memory_reserved_mb": round(
+                torch.cuda.memory_reserved(0) / 1024**2
+            ),
+            "architectures": torch.cuda.get_arch_list(),
+        },
+    }
 
 @app.get("/voices", dependencies=[Depends(check_key)])
 def voices():
@@ -178,6 +283,11 @@ def voices():
 def tts(req: SpeechRequest):
     audio, hit = synthesize(req)
     return Response(content=audio, media_type="audio/wav", headers={"X-Cache": "hit" if hit else "miss"})
+
+
+@app.post("/tts/stream", dependencies=[Depends(check_key)])
+def tts_stream(req: SpeechRequest):
+    return PcmResponse(stream_pcm(req, speech_chunks(req), cache_path(req)))
 
 
 @app.post("/v1/audio/speech", dependencies=[Depends(check_key)])

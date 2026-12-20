@@ -1,4 +1,4 @@
-coqui-tts>=0.25,<0.27
+coqui-tts[codec]==0.29.0
 fastapi>=0.110
 uvicorn[standard]>=0.29
 numpy

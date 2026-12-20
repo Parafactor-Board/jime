@@ -38,6 +38,7 @@ class Settings:
     map_fullscreen: bool = False
     map_monitor: str = ""          # Windows device name, e.g. \\.\DISPLAY2; empty = where the window is
     map_fog: bool = True           # the game's clouds over the hidden tiles
+    map_tokens_3d: bool = True     # show the game's tokens on the animated journey map
     map_backdrop: bool = True      # the game's leather + Middle-earth background instead of plain dark
     map_battle_3d: bool = False    # battle map: the 3D boards and terrain seen from above instead of the 2D tokens
     map_zoom: float = 1.0          # zoom on top of the fit, both maps (mouse wheel in the map windows)

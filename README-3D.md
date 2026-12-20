@@ -91,6 +91,7 @@ A felolvasás hangszervere a Beállítások fül „Hangszerver” választójá
 - **A hangok szerverenként külön mentődnek** (`voice_profiles`), mert minden szervernek más hangnevei vannak. Visszaváltáskor a korábbi választás visszajön. Ha egy beállított hang nincs a szerveren, a beszéd-, majd a mesélőhangot, végül a szerver első hangját használja.
 - **Egynyelvű hangok** (Piper, Windows, Azure, Google): ha a választott hang nem a felolvasás nyelvén beszél, a szerver első, azonos nyelvű hangja szól. Ha nincs ilyen, marad a választott.
 - **Csak az XTTS használja** a hangtípusonkénti „temperature” értéket. A tempó mindenhol hat, a hanghatások (törp, ork, szellem…) is.
+- **XTTS, gyorsabb megszólalás:** az Útitárs az első, hanghatás nélküli mondatot már szintézis közben lejátssza, a további mondatokat közben előkészíti. A hanghatásos mondatok és a régi szerverek megmaradnak a WAV-lejátszásnál. Az utolsó mondat után egy másodperc megszakítható csend marad. A folyamatos lejátszáshoz a friss szerverkonténert a szervergépen, a `tts-server` mappából a `docker compose up -d --build` paranccsal kell elindítani, majd az Útitársat újra kell indítani vagy újracsatlakoztatni. Az új szerver `/health` válaszában a `pcm_stream` értéke `true`.
 - **Windows-hangok:** a System.Speech csak a régi (SAPI) hangokat látja. Ezen a gépen ez most csak a „Microsoft Zira Desktop” (angol). A Beállítások › Idő és nyelv › Beszéd alatt telepített újabb hangok (pl. magyar Szabolcs) ebben nem jelennek meg.
 
 ## Nyelvek
@@ -146,6 +147,8 @@ Menet közben is lehet váltani. A térképablak bezárása a 3D nézetet is le�
 A térképablakban a Godot `--follow` kapcsolóval fut. A hatszöges lapkatérkép ilyenkor mindig **felülnézet**, és a 2D térképhez hasonlóan a kaland összes lapjára illeszkedik (a már ismert, de még rejtett lapokra is, így felfedéskor nem ugrik). A forgatás a Térkép fül „Tájolás” beállítása (`settings.json` → `map_rotation`), a nagyítás a „Nagyítás” csúszka. A kalibráció és a túlcsordulás-jelzés ilyenkor nem számít. Döntött 3D nézet csak a csatatáblán van. Az asztali, rögzített kamerás használat (`start3d.ps1`) változatlan.
 
 A 2D térkép (tkinter) csatában kétféle lehet. A Kinézet részben a „3D csatatér” kapcsoló választ közöttük, alapból a 2D az aktív.
+
+A **Térkép → Kinézet → Jelzők az animált 3D térképen** pipa alapból be van kapcsolva. A játékban látható jelzőket a lapkák domborzata fölött mutatja, és menet közben ki- és bekapcsolható. A 2D térkép és a csatatér jelzőit nem érinti.
 
 - **2D:** a játék 2D tereptokenjei. Az export a token tetőlapját rajzolja ki a token saját UV-leképezésével, a forgatókönyvben megadott mérettel. Helye: `data/map/terrain/`.
 - **3D:** a 3D táblák a környezetükkel és a 3D tereptárgyak, felülnézetből. Elkészítésük az export után:

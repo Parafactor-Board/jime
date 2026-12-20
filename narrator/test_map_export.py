@@ -9,7 +9,7 @@ from pathlib import Path
 from unittest import mock
 
 from map_export import LayoutBuilder, validate_layout, write_layout
-from map_view import HEX_R, MapState, uv_affine
+from map_view import EXPLORE_SIZE, HEX_R, MapState, uv_affine
 
 T209B = {"seq": 195, "type": "tile", "code": "209B", "id": 151612, "pos": [19.9295, 12.9414], "rot": 240,
          "visible": False, "explored": True,
@@ -156,6 +156,7 @@ class BattleLayoutTest(unittest.TestCase):
         lay = build(BANDIT_FORT, {"type": "token", "id": 1, "token_type": "Circle_Threat", "pos": [14.53, 4.15],
                                   "visible": True}).layout()
         tok, = lay["battle"]["tokens"]
+        self.assertNotIn("map_tokens", lay)
         self.assertEqual((tok["kind"], tok["x"], tok["y"], tok["square"]), ("Circle_Threat", 14.53, 4.15, False))
         self.assertAlmostEqual(tok["size"], HEX_R * 1.15)
         self.assertAlmostEqual(tok["face_v"], 119 / 128)
@@ -180,6 +181,46 @@ class BattleLayoutTest(unittest.TestCase):
         lay = build(BANDIT_FORT, terrain(5, "Terrain_Bush", "Terrain_Bushes", [0, 0])).layout()
         lay["battle"]["terrain"][0]["rotation_deg"] = None
         self.assertTrue(any("battle.terrain" in e for e in validate_layout(lay)))
+
+
+class MapTokensTest(unittest.TestCase):
+    @staticmethod
+    def token(tid, pos, kind="Circle_Search", visible=True):
+        return {"type": "token", "id": tid, "token_type": kind, "pos": pos, "visible": visible}
+
+    def test_only_visible_tokens_with_a_position_are_exported(self):
+        lay = build(T400A, shown(T400A, 300),
+                    self.token(1, T400A["pos"], "Circle_Explore"),
+                    self.token(2, T400A["pos"], visible=False), self.token(3, None)).layout()
+        token, = lay["map_tokens"]
+        self.assertEqual((token["id"], token["x"], token["y"]), (1, *T400A["pos"]))
+        self.assertTrue(token["square"])
+        self.assertEqual(token["size"], EXPLORE_SIZE)
+        self.assertAlmostEqual(token["rotation_deg"], 150.0, places=1)
+        self.assertEqual(validate_layout(lay), [])
+
+    def test_move_hide_and_reset_update_the_export(self):
+        b = build(T400A, shown(T400A, 300), self.token(1, T400A["pos"]))
+        b.on_event(self.token(1, [12, 12]))
+        self.assertEqual(b.layout()["map_tokens"][0]["x"], 12)
+        b.on_event(self.token(1, [12, 12], visible=False))
+        self.assertEqual(b.layout()["map_tokens"], [])
+        b.on_event(self.token(1, [12, 12]))
+        b.on_event({"type": "map_reset"})
+        self.assertEqual(b.layout()["map_tokens"], [])
+
+    def test_partial_replay_keeps_only_tokens_on_included_tiles(self):
+        b = build(T209B, T400A, shown(T400A, 300), shown(T209B, 400),
+                  self.token(1, T400A["pos"]), self.token(2, T209B["pos"]))
+        self.assertEqual([t["id"] for t in b.layout(limit=1)["map_tokens"]], [1])
+        self.assertEqual([t["id"] for t in b.layout(only={"209B"})["map_tokens"]], [2])
+
+    def test_map_tokens_are_optional_but_validated_when_present(self):
+        lay = build(T400A, shown(T400A, 300), self.token(1, T400A["pos"])).layout()
+        old = {k: v for k, v in lay.items() if k != "map_tokens"}
+        self.assertEqual(validate_layout(old), [])
+        lay["map_tokens"][0]["size"] = -1
+        self.assertIn("map_tokens[0]: érvénytelen jelző", validate_layout(lay))
 
 
 class ValidateTest(unittest.TestCase):

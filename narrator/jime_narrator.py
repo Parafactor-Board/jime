@@ -29,6 +29,7 @@ import i18n
 import tts_backends
 from casting import VOICE_TYPES, Casting, apply_effect
 from language import NarrationLanguage
+from pcm_player import play_pcm
 from phrases import PhraseTables
 from pronounce import Lexicons
 from settings import Settings
@@ -51,6 +52,7 @@ CHOICE_LABEL = re.compile(r"^Label_Choice(\d)$")
 ORDINALS = ["Első", "Második", "Harmadik", "Negyedik", "Ötödik", "Hatodik"]
 SENTENCE_RE = re.compile(r"(?<=[.!?…])\s+")
 GROUP_WINDOW_S = 0.35
+XTTS_END_PAUSE_S = 1.0  # After the utterance, not between its sentences; skip still interrupts it.
 INTERRUPT_EVENTS = {"answer", "token_click", "game_reset", "map_reset"}
 
 LOG_HOOKS = []      # callables(str) - the GUI subscribes here
@@ -176,9 +178,8 @@ class TtsClient:
     def fetch_with_effect(self, text, voice, temperature, effect, raw=False, lang=None):
         return apply_effect(self.fetch(text, voice, temperature, raw=raw, lang=lang), effect)
 
-    def fetch(self, text, voice, temperature, raw=False, lang=None):
-        """lang: XTTS language code (None = the interface language); it also picks the phrase table and the
-        pronunciation lexicon."""
+    def prepare_text(self, text, raw, lang):
+        """Use the same pronunciation, language and speed for streamed and buffered playback."""
         lang = lang or i18n.language()
         if self.phrases is not None and not raw:
             text = self.phrases.get(lang).apply(text)
@@ -186,6 +187,10 @@ class TtsClient:
             lexicon = self.lexicons.get(lang)
             lexicon.enabled = self.s.pronounce
             text = lexicon.apply(text)
+        return text, lang
+
+    def fetch(self, text, voice, temperature, raw=False, lang=None):
+        text, lang = self.prepare_text(text, raw, lang)
         backend = self.backend()
         for attempt in range(3):
             try:
@@ -236,46 +241,111 @@ class Player:
             self._halt()
             self.stop_event = threading.Event()
             stop = self.stop_event
-        futures = [] if self.dry_run else [self.pool.submit(self.tts.fetch_with_effect, text, voice, temp, effect, raw, lang)
-                                           for _, voice, temp, text, effect in items]
-        self.thread = threading.Thread(target=self._run, args=(epoch, stop, items, futures), daemon=True)
-        self.thread.start()
+            self.thread = threading.Thread(target=self._run, args=(epoch, stop, items, raw, lang), daemon=True)
+            self.thread.start()
 
     def stop(self):
         with self.lock:
             self.epoch += 1
             self._halt()
+            _speaking(None, None, None, None)
 
     def _halt(self):
         self.stop_event.set()
         if not self.dry_run:
-            winsound.PlaySound(None, winsound.SND_PURGE)
+            winsound.PlaySound(None, 0)
 
-    def _run(self, epoch, stop, items, futures):
+    def _run(self, epoch, stop, items, raw, lang):
+        futures = {}
+
+        def prefetch(first, end=None):
+            for i in range(first, len(items) if end is None else min(end, len(items))):
+                if stop.is_set():
+                    break
+                _, voice, temp, text, effect = items[i]
+                futures[i] = self.pool.submit(self.tts.fetch_with_effect, text, voice, temp, effect, raw, lang)
+
+        def report(item):
+            label, voice, _, text, effect = item
+            with self.lock:
+                if not stop.is_set():
+                    _speaking(label, voice, effect, text)
+
         try:
-            for i, (label, voice, _, text, effect) in enumerate(items):
+            backend = None if self.dry_run else self.tts.backend()
+            xtts = isinstance(backend, tts_backends.Xtts)
+            stream_first = xtts and backend.can_stream and not items[0][4]
+            if not self.dry_run and not stream_first:
+                prefetch(0)
+            for i, item in enumerate(items):
                 if stop.is_set() or epoch != self.epoch:
                     break
+                label, voice, _, text, effect = item
                 log(f"  [{label}:{voice}{'+' + effect if effect else ''}] {text}")
                 if self.dry_run:
                     continue
+                tail = XTTS_END_PAUSE_S if xtts and i == len(items) - 1 else 0
+                if i == 0 and stream_first:
+                    def started():
+                        report(item)
+                        prefetch(1, 2)
+
+                    if self._play_xtts_stream(backend, item, raw, lang, stop, started, tail):
+                        continue
+                    stream_first = False
+                    prefetch(0)
+                if stop.is_set():
+                    break
                 wav = futures[i].result()
                 if stop.is_set() or epoch != self.epoch:
                     break
-                _speaking(label, voice, effect, text)
-                self._play(wav, stop)
+                if stream_first:
+                    prefetch(i + 1, i + 2)
+                report(item)
+                self._play(wav, stop, tail)
         except Exception as e:
             log(f"lejatszasi hiba: {e}")
         finally:
-            for f in futures:
+            for f in futures.values():
                 f.cancel()
-            if epoch == self.epoch:
-                _speaking(None, None, None, None)
+            with self.lock:
+                if epoch == self.epoch:
+                    _speaking(None, None, None, None)
 
-    def _play(self, wav, stop):
+    def _play_xtts_stream(self, backend, item, raw, lang, stop, on_start, tail):
+        _, voice, temp, text, _ = item
+        started = False
+
+        def begin():
+            nonlocal started
+            started = True
+            on_start()
+
+        try:
+            text, lang = self.tts.prepare_text(text, raw, lang)
+            if stop.is_set():
+                return True
+            with backend.open_pcm(text, voice, temp, lang, float(self.s.speed)) as response:
+                rate = int(response.headers.get("X-Sample-Rate", 0))
+                if response.headers.get("X-PCM-Format") != "s16le-mono" or not 8000 <= rate <= 48000:
+                    raise ValueError("ismeretlen XTTS hangformátum")
+                if not stop.is_set():
+                    play_pcm(iter(lambda: response.read1(8192), b""), rate, stop, lambda: self.s.volume, begin, tail)
+            return True
+        except Exception as e:
+            if stop.is_set():
+                return True
+            if started:
+                raise  # Never read the start of a partially played sentence a second time.
+            log(f"XTTS hangfolyam nem indult, visszavaltas WAV-ra: {e}")
+            return False
+
+    def _play(self, wav, stop, tail=0.0):
         with wave.open(io.BytesIO(wav)) as wf:
             sr, width, channels = wf.getframerate(), wf.getsampwidth(), wf.getnchannels()
             frames = wf.readframes(wf.getnframes())
+        if tail:
+            frames += bytes(int(sr * tail) * width * channels)
         duration = len(frames) / float(sr * width * channels)
         gain = max(1.0, float(self.s.volume))
         if gain > 1.0 and width == 2:
@@ -287,13 +357,15 @@ class Player:
             out.setsampwidth(width)
             out.setframerate(sr)
             out.writeframes(frames)
-        set_device_volume(self.s.volume)
-        self.counter += 1
-        path = self.tmp_dir / f"u{self.counter % 4}.wav"
-        path.write_bytes(buf.getvalue())
-        winsound.PlaySound(str(path), winsound.SND_FILENAME | winsound.SND_ASYNC | winsound.SND_NODEFAULT)
-        if stop.wait(duration + 0.05):
-            winsound.PlaySound(None, winsound.SND_PURGE)
+        with self.lock:
+            if stop.is_set():
+                return
+            set_device_volume(self.s.volume)
+            self.counter += 1
+            path = self.tmp_dir / f"u{self.counter % 4}.wav"
+            path.write_bytes(buf.getvalue())
+            winsound.PlaySound(str(path), winsound.SND_FILENAME | winsound.SND_ASYNC | winsound.SND_NODEFAULT)
+        stop.wait(duration + 0.05)  # stop()/say() own the purge, so an old thread can't purge a new sound.
 
     def wait_idle(self):
         """Blocks until the current utterance is finished (used by --replay / --say)."""

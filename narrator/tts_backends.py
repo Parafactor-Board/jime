@@ -150,6 +150,13 @@ class Backend:
 class Xtts(Backend):
     name = "xtts"
     fields = (("url", False, "http://10.20.10.105:8020"), ("key", True, ""))
+    can_stream = False  # Enabled by the health check only on servers advertising the PCM endpoint.
+    # These lines had invented openings with narrator_1's usual temperature.
+    # A single lower value still produced an extra word on one of the two lines.
+    _hu_narrator_1_temperature = {
+        "Bocsásson meg, kérem.": 0.55,
+        "Az én nevem Dugan.": 0.52,
+    }
 
     def _headers(self):
         return {"Authorization": f"Bearer {self.cfg['key']}"} if self.cfg.get("key") else {}
@@ -160,14 +167,32 @@ class Xtts(Backend):
     def health(self):
         h = json.loads(_http(self._url("/health"), headers=self._headers(), timeout=5).decode("utf-8"))
         self._voices = list(h.get("voices", []))
+        self.can_stream = h.get("pcm_stream") is True
         return h
 
     def list_voices(self):
         return self.health().get("voices", [])
 
+    def _body(self, text, voice, temperature, lang, speed):
+        # This Hungarian voice can swallow the last syllable at a plain full stop.
+        # Use the same ending for both request paths; only the spoken text changes.
+        if _lang2(lang) == "hu":
+            if voice == "narrator_bacs":
+                ending = text.rstrip()
+                if len(ending) >= 2 and ending.endswith(".") and ending[-2].isalpha():
+                    text = ending + ".." + text[len(ending):]
+            elif voice == "narrator_1":
+                temperature = self._hu_narrator_1_temperature.get(text, temperature)
+        return {"text": text, "voice": voice, "temperature": temperature, "language": lang, "speed": round(speed, 2)}
+
     def synthesize(self, text, voice, temperature, lang, speed):
-        body = {"text": text, "voice": voice, "temperature": temperature, "language": lang, "speed": round(speed, 2)}
-        return _http(self._url("/tts"), body, self._headers())
+        return _http(self._url("/tts"), self._body(text, voice, temperature, lang, speed), self._headers())
+
+    def open_pcm(self, text, voice, temperature, lang, speed):
+        body = json.dumps(self._body(text, voice, temperature, lang, speed)).encode()
+        request = urllib.request.Request(self._url("/tts/stream"), body,
+                                         {"Content-Type": "application/json", **self._headers()})
+        return urllib.request.urlopen(request, timeout=15)
 
 
 class Piper(Backend):

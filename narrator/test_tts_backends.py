@@ -1,8 +1,10 @@
 """Tests for the voice server choice (no network: cloud backends must refuse before sending anything)."""
 
 import io
+import json
 import unittest
 import wave
+from unittest.mock import patch
 
 import tts_backends
 from jime_narrator import Voices
@@ -44,6 +46,42 @@ class ConsentTest(unittest.TestCase):
             self.assertTrue(is_local_url(url), url)
         for url in ("https://api.openai.com", "http://8.8.8.8"):
             self.assertFalse(is_local_url(url), url)
+
+
+class XttsRequestTest(unittest.TestCase):
+    def test_bacs_hungarian_sends_the_same_ending_for_wav_and_pcm(self):
+        xtts = create("xtts", {"url": "http://localhost:8020"})
+        for text, temp in [("Helyezz egy személyjelzőt a jelzett helyre.", 0.6),
+                           ("Amikor közelebb érsz, a férfi feléd fordul, és megemeli a kalapját.", 0.65)]:
+            with self.subTest(text=text), patch("tts_backends._http") as wav, \
+                    patch("tts_backends.urllib.request.urlopen") as stream:
+                xtts.synthesize(text, "narrator_bacs", temp, "hu", 1.0)
+                xtts.open_pcm(text, "narrator_bacs", temp, "hu", 1.0)
+                body = wav.call_args.args[1]
+                self.assertEqual(body["text"], text + "..")
+                self.assertEqual(json.loads(stream.call_args.args[0].data), body)
+
+    def test_ending_adjustment_preserves_other_voices_languages_and_punctuation(self):
+        xtts = create("xtts", {})
+        for text, voice, lang in [("Indulás.", "narrator", "hu"), ("Let's go.", "narrator_bacs", "en"),
+                                  ("Indulás...", "narrator_bacs", "hu"), ("Indulás!", "narrator_bacs", "hu"),
+                                  ("Indulás?", "narrator_bacs", "hu"), ("3.", "narrator_bacs", "hu")]:
+            with self.subTest(text=text, voice=voice, lang=lang):
+                self.assertEqual(xtts._body(text, voice, 0.6, lang, 1.0)["text"], text)
+
+    def test_narrator_1_uses_verified_temperatures_without_changing_the_words(self):
+        xtts = create("xtts", {"url": "http://localhost:8020"})
+        for text, expected in [("Bocsásson meg, kérem.", 0.55), ("Az én nevem Dugan.", 0.52)]:
+            with self.subTest(text=text), patch("tts_backends._http") as wav, \
+                    patch("tts_backends.urllib.request.urlopen") as stream:
+                xtts.synthesize(text, "narrator_1", 0.75, "hu", 1.0)
+                xtts.open_pcm(text, "narrator_1", 0.75, "hu", 1.0)
+                body = wav.call_args.args[1]
+                self.assertEqual((body["text"], body["temperature"]), (text, expected))
+                self.assertEqual(json.loads(stream.call_args.args[0].data), body)
+                self.assertEqual(xtts._body(text, "narrator_1", 0.75, "en", 1.0)["temperature"], 0.75)
+                self.assertEqual(xtts._body(text, "narrator_2", 0.75, "hu", 1.0)["temperature"], 0.75)
+        self.assertEqual(xtts._body("Indulás!", "narrator_1", 0.75, "hu", 1.0)["temperature"], 0.75)
 
 
 class PickVoiceTest(unittest.TestCase):

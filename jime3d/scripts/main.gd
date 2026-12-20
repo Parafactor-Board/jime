@@ -25,6 +25,7 @@ var camera: Camera3D
 var sun: DirectionalLight3D
 var overlay: Control
 var tiles_root: Node3D
+var map_tokens_root: Node3D
 var outline_mesh: MeshInstance3D
 var battle: BattleBuilder
 var battle_view := {}       # csatában: a látható táblákra illesztett nézet (a kalibráció érintetlen marad)
@@ -34,10 +35,11 @@ var map_view := {}          # --follow mellett a lapkatérkép felülnézete (a 
 var map_rot := 0
 var wheel_zoom := 1.0       # egérgörgő csatában, a settings.json "battle_zoom"-ja fölött
 var drag_rotation := 0.0    # jobb gombos húzás csatában, a "battle_view_rotation_deg" fölött
-var settings_mtime := 0
+var settings_body := ""
 
 var tiles := {}             # id -> {"sig", "node", "mode", "entry", "geo", "pad_heights", "explored"}
-var layout_mtime := -1
+var map_tokens := {}        # id -> {"entry", "node"}
+var layout_body := ""
 var poll_left := 0.0
 var errors := PackedStringArray()
 var warnings := PackedStringArray()
@@ -66,8 +68,9 @@ var windowed_rect := Rect2i()    # the window before that
 
 func _ready() -> void:
 	project_dir = ProjectSettings.globalize_path("res://")
-	settings = _read_json(project_dir.path_join("settings.json"), {})
-	settings_mtime = FileAccess.get_modified_time(project_dir.path_join("settings.json"))
+	settings_body = _file_body(project_dir.path_join("settings.json"))
+	var initial = JSON.parse_string(settings_body) if not settings_body.is_empty() else null
+	settings = initial if initial is Dictionary else {}
 	data_dir = _abs(settings.get("data_dir", "../data"))
 	layout_path = _abs(settings.get("layout_file", "../data/3d/layout.json"))
 	calib_path = _abs(settings.get("calibration_file", "calibration.json"))
@@ -225,6 +228,9 @@ func _build_world() -> void:
 	tiles_root = Node3D.new()
 	tiles_root.name = "Tiles"
 	add_child(tiles_root)
+	map_tokens_root = Node3D.new()
+	map_tokens_root.name = "MapTokens"
+	add_child(map_tokens_root)
 	battle = BattleBuilder.new(data_dir, self)
 
 	outline_mesh = MeshInstance3D.new()
@@ -330,15 +336,15 @@ func _fit_map() -> void:
 
 
 func _poll_settings() -> void:
-	var path := project_dir.path_join("settings.json")
-	var mtime := FileAccess.get_modified_time(path) if FileAccess.file_exists(path) else 0
-	if mtime == settings_mtime:
+	var body := _file_body(project_dir.path_join("settings.json"))
+	if body.is_empty() or body == settings_body:
 		return
-	settings_mtime = mtime
-	var fresh = _read_json(path, {})
-	if fresh.is_empty():
+	settings_body = body
+	var fresh = JSON.parse_string(body)
+	if not fresh is Dictionary or fresh.is_empty():
 		return
 	settings = fresh
+	_update_map_tokens_visibility()
 	if battle.active():
 		_fit_battle()
 		_apply_camera()
@@ -421,12 +427,17 @@ func _on_resized() -> void:
 
 # ---------------- elrendezés ----------------
 
+func _file_body(path: String) -> String:
+	return FileAccess.get_file_as_string(path) if FileAccess.file_exists(path) else ""
+
+
 func _reload_layout(force := false) -> void:
-	var mtime := FileAccess.get_modified_time(layout_path) if FileAccess.file_exists(layout_path) else 0
-	if not force and mtime == layout_mtime:
+	# A fájl mtime-ja másodperc pontosságú; egy másodpercen belül több jelző is változhat.
+	var body := _file_body(layout_path)
+	if not force and body == layout_body:
 		return
-	layout_mtime = mtime
-	var res := Layout.load_file(layout_path)
+	layout_body = body
+	var res := Layout.parse(body, layout_path)
 	errors = res.errors
 	var seen := {}
 	for entry in res.tiles:
@@ -438,6 +449,7 @@ func _reload_layout(force := false) -> void:
 			tiles.erase(id)
 	var b = res.raw.get("battle")
 	battle.sync(b)
+	_sync_map_tokens([] if battle.active() else res.map_tokens)
 	var sig := JSON.stringify([b.get("scene"), b.get("boards")]) if typeof(b) == TYPE_DICTIONARY else ""
 	if sig != battle_sig:
 		battle_sig = sig
@@ -452,6 +464,35 @@ func _reload_layout(force := false) -> void:
 	_collect_warnings()
 	_check_overflow()
 	_update_outlines()
+
+
+func _sync_map_tokens(entries: Array) -> void:
+	var seen := {}
+	for entry in entries:
+		if not bool(entry.get("visible", true)):
+			continue
+		var id = entry.id
+		seen[id] = true
+		var current = map_tokens.get(id)
+		if current != null:
+			if current.entry == entry:
+				continue
+			map_tokens_root.remove_child(current.node)
+			current.node.queue_free()
+		var node := BattleBuilder.make_token(entry, data_dir, true)
+		map_tokens_root.add_child(node)
+		map_tokens[id] = {"entry": entry, "node": node}
+	for id in map_tokens.keys():
+		if not seen.has(id):
+			var node: Node3D = map_tokens[id].node
+			map_tokens_root.remove_child(node)
+			node.queue_free()
+			map_tokens.erase(id)
+	_update_map_tokens_visibility()
+
+
+func _update_map_tokens_visibility() -> void:
+	map_tokens_root.visible = bool(settings.get("map_tokens_3d", true)) and not battle.active()
 
 
 func _upsert_tile(entry: Dictionary) -> void:
