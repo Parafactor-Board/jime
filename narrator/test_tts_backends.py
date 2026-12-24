@@ -2,8 +2,10 @@
 
 import io
 import json
+import tempfile
 import unittest
 import wave
+from pathlib import Path
 from unittest.mock import patch
 
 import tts_backends
@@ -36,6 +38,17 @@ class ConsentTest(unittest.TestCase):
         self.assertTrue(b.needs_consent())
         with self.assertRaises(ConsentRequired):
             b.synthesize("Szöveg.", "v", 0.7, "hu", 1.0)
+
+    def test_consent_for_an_outside_server_names_its_address(self):
+        """The address is set in the launcher now: a new one must not inherit the consent given for the old one."""
+        old = {"consent": True, "endpoint": "https://tts.example.com"}
+        self.assertTrue(create("openai_compat", {**old, "url": "https://tts.example.com/v1"}).consented())
+        for cfg in ({**old, "url": "https://other.example.com"}, {"consent": True, "url": "https://tts.example.com"}):
+            b = create("openai_compat", cfg)
+            with self.subTest(cfg=cfg), self.assertRaises(ConsentRequired), patch("tts_backends._http") as http:
+                b.synthesize("Szöveg.", "v", 0.7, "hu", 1.0)
+            http.assert_not_called()
+        self.assertTrue(create("openai", {"consent": True, "key": "x"}).consented())
 
     def test_local_backends_need_no_consent(self):
         for name in ("xtts", "piper", "windows"):
@@ -110,15 +123,54 @@ class PickVoiceTest(unittest.TestCase):
 
 
 class SettingsTest(unittest.TestCase):
-    def test_config_defaults_and_xtts_fields(self):
+    def store(self, data):
+        """The launcher's shared file, as the narrator finds it."""
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        path = Path(tmp.name) / "services.json"
+        path.write_text(json.dumps(data), encoding="utf-8")
+        patcher = patch("service_store.STORE", path)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        return path
+
+    def test_address_key_and_region_come_from_the_launcher(self):
+        path = self.store({"xtts": {"url": "http://10.0.0.2:8020", "key": " titok "}, "azure": {"key": "k"}})
         s = Settings()
-        s.url, s.key = "http://10.0.0.2:8020", "titok"
         self.assertEqual(config(s), ("xtts", {"url": "http://10.0.0.2:8020", "key": "titok"}))
-        s.tts = {"azure": {"key": "k", "region": "", "consent": True}}
-        name, cfg = config(s, "azure")
-        self.assertEqual(cfg, {"key": "k", "region": "westeurope", "consent": True})
+        # what an older settings file kept for itself no longer counts
+        s.tts = {"azure": {"key": "regi", "region": "northeurope", "consent": True},
+                 "openai_compat": {"url": "https://regi.example.com", "model": "sajat"}}
+        self.assertEqual(config(s, "azure")[1], {"key": "k", "region": "westeurope", "consent": True})
+        self.assertEqual(config(s, "openai_compat")[1],
+                         {"url": "http://127.0.0.1:8880", "key": "", "model": "sajat", "voices": ""})
+        for broken in ("{", "[]", json.dumps({"xtts": {"url": 5}, "azure": "k"})):
+            path.write_text(broken, encoding="utf-8")
+            self.assertEqual(config(s, "xtts")[1], {"url": "http://127.0.0.1:8020", "key": ""})
+        path.unlink()
+        self.assertEqual(config(s, "azure")[1], {"key": "", "region": "westeurope", "consent": True})
         self.assertEqual(set(BACKENDS), {"xtts", "piper", "windows", "openai_compat", "openai", "elevenlabs",
                                          "azure", "google"})
+
+    def test_settings_file_keeps_no_address_or_key(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "settings.json"
+            path.write_text(json.dumps({"url": "http://10.0.0.2:8020", "key": "titok", "speed": 1.1, "tts": {
+                "azure": {"key": "titok2", "region": "northeurope", "consent": True}, "piper": {"models_dir": "m"}}}),
+                encoding="utf-8")
+            s = Settings.load(path)
+            self.assertEqual((s.speed, s.tts), (1.1, {"azure": {"consent": True}, "piper": {"models_dir": "m"}}))
+            s.save(path)
+            saved = path.read_text(encoding="utf-8")
+            self.assertNotIn("titok", saved)
+            self.assertNotIn("10.0.0.2", saved)
+
+    def test_manifest_lists_every_service_with_the_defaults_used_here(self):
+        manifest = json.loads((Path(tts_backends.__file__).parents[1] / "plugin.json").read_text(encoding="utf-8"))
+        declared = {s["id"]: {f["id"]: f.get("default", "") for f in s["fields"]} for s in manifest["services"]}
+        used = {name: {key: default for key, _secret, default in cls.fields if key in ("url", "key", "region")}
+                for name, cls in BACKENDS.items()}
+        self.assertEqual(declared, {name: fields for name, fields in used.items() if fields})
 
     def test_voice_choices_are_kept_per_backend(self):
         s = Settings()

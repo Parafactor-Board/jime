@@ -1,6 +1,6 @@
 {
   "id": "jime",
-  "version": "26.12.20002",
+  "version": "26.12.24001",
   "repo": "Parafactor-Board/jime",
   "name": {
     "hu": "A Gyűrűk Ura – Utazások Középföldén",
@@ -22,6 +22,48 @@
   },
   "icon": "data/map/middle_earth.png",
   "status": "tools/status.py",
+  "services": [
+    {"id": "xtts", "name": "XTTS", "fields": [
+      {"id": "url", "default": "http://127.0.0.1:8020",
+       "label": {"hu": "Szervercím", "en": "Server address", "de": "Serveradresse", "fr": "Adresse du serveur",
+                 "es": "Dirección del servidor", "it": "Indirizzo del server", "pl": "Adres serwera"}},
+      {"id": "key", "secret": true,
+       "label": {"hu": "Kulcs (nem kötelező)", "en": "Key (optional)", "de": "Schlüssel (optional)",
+                 "fr": "Clé (facultative)", "es": "Clave (opcional)", "it": "Chiave (facoltativa)",
+                 "pl": "Klucz (opcjonalny)"}}]},
+    {"id": "openai_compat",
+     "name": {"hu": "OpenAI-kompatibilis szerver", "en": "OpenAI-compatible server",
+              "de": "OpenAI-kompatibler Server", "fr": "Serveur compatible OpenAI",
+              "es": "Servidor compatible con OpenAI", "it": "Server compatibile con OpenAI",
+              "pl": "Serwer zgodny z OpenAI"},
+     "fields": [
+      {"id": "url", "default": "http://127.0.0.1:8880",
+       "label": {"hu": "Szervercím", "en": "Server address", "de": "Serveradresse", "fr": "Adresse du serveur",
+                 "es": "Dirección del servidor", "it": "Indirizzo del server", "pl": "Adres serwera"}},
+      {"id": "key", "secret": true,
+       "label": {"hu": "Kulcs (nem kötelező)", "en": "Key (optional)", "de": "Schlüssel (optional)",
+                 "fr": "Clé (facultative)", "es": "Clave (opcional)", "it": "Chiave (facoltativa)",
+                 "pl": "Klucz (opcjonalny)"}}]},
+    {"id": "openai", "name": "OpenAI", "fields": [
+      {"id": "key", "secret": true,
+       "label": {"hu": "API-kulcs", "en": "API key", "de": "API-Schlüssel", "fr": "Clé API",
+                 "es": "Clave API", "it": "Chiave API", "pl": "Klucz API"}}]},
+    {"id": "elevenlabs", "name": "ElevenLabs", "fields": [
+      {"id": "key", "secret": true,
+       "label": {"hu": "API-kulcs", "en": "API key", "de": "API-Schlüssel", "fr": "Clé API",
+                 "es": "Clave API", "it": "Chiave API", "pl": "Klucz API"}}]},
+    {"id": "azure", "name": "Azure Speech", "fields": [
+      {"id": "key", "secret": true,
+       "label": {"hu": "API-kulcs", "en": "API key", "de": "API-Schlüssel", "fr": "Clé API",
+                 "es": "Clave API", "it": "Chiave API", "pl": "Klucz API"}},
+      {"id": "region", "default": "westeurope",
+       "label": {"hu": "Régió", "en": "Region", "de": "Region", "fr": "Région", "es": "Región",
+                 "it": "Regione", "pl": "Region"}}]},
+    {"id": "google", "name": "Google Cloud TTS", "fields": [
+      {"id": "key", "secret": true,
+       "label": {"hu": "API-kulcs", "en": "API key", "de": "API-Schlüssel", "fr": "Clé API",
+                 "es": "Clave API", "it": "Chiave API", "pl": "Klucz API"}}]}
+  ],
   "actions": [
     {"id": "narrator",
      "label": {"hu": "Útitárs", "en": "Companion", "de": "Weggefährte", "fr": "Compagnon",

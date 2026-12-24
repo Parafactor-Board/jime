@@ -53,7 +53,8 @@ This repository contains only the code, the documentation and hand-made assets o
 | Piper voices (`voices/`) | download e.g. `hu_HU-anna-medium.onnx` and its `.onnx.json` from the Piper voice repository |
 | Depth model (`data/models/depth_anything_v2_small.onnx`) | downloaded by **Game data (3D)** |
 | Kenney Nature Kit (`jime3d/thirdparty/kenney_nature/`) | CC0, from kenney.nl; without it the 3D map uses simple placeholder trees |
-| Settings (`narrator/settings.json`) | created by the Companion on first save (speech server address and key) |
+| Settings (`narrator/settings.json`) | created by the Companion on first save |
+| Speech server addresses and keys | entered in the launcher's **Services…** window (`userdata/services.json`, shared by every game) |
 
 ## Documentation
 

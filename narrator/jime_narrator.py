@@ -585,7 +585,7 @@ class Engine:
     def run(self, from_start=False):
         self.follower = Follower(self.s.events_dir, from_start=from_start)
         self.running.set()
-        log(f"mesélő fut: {self.s.url}, hang: {self.s.narrator_voice}, beszéd: {self.s.speech_voice}")
+        log(f"mesélő fut: {self.s.tts_backend}, hang: {self.s.narrator_voice}, beszéd: {self.s.speech_voice}")
         while self.running.is_set():
             try:
                 for ev in self.follower.poll():
@@ -604,8 +604,6 @@ def main():
     sys.stdout.reconfigure(encoding="utf-8")
     s = Settings.load()
     ap = argparse.ArgumentParser()
-    ap.add_argument("--url", default=s.url)
-    ap.add_argument("--key", default=s.key)
     ap.add_argument("--voice", default=s.narrator_voice)
     ap.add_argument("--speech-voice", default=s.speech_voice)
     ap.add_argument("--events-dir", default=s.events_dir)
@@ -616,7 +614,7 @@ def main():
     ap.add_argument("--say")
     ap.add_argument("--replay")
     args = ap.parse_args()
-    s.url, s.key, s.narrator_voice, s.speech_voice = args.url, args.key, args.voice, args.speech_voice
+    s.narrator_voice, s.speech_voice = args.voice, args.speech_voice
     s.events_dir, s.read_objectives, s.paused = args.events_dir, args.objectives, False
     if args.no_cast:
         s.cast = False

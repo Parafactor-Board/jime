@@ -80,15 +80,16 @@ Az Útitárs vezérlőablaka (`narrator/gui.py`) CustomTkinterrel készül.
 
 A felolvasás hangszervere a Beállítások fül „Hangszerver” választójában cserélhető (`narrator/tts_backends.py`, a `settings.json` `tts_backend` mezője). A kiválasztott szerver mezői alatta jelennek meg; a „Mentés és újracsatlakozás” menti őket.
 
-| Választás | Hol fut | Beállítás |
-|---|---|---|
-| XTTS (saját szerver) | `tts-server`, a saját gépeden | cím, jelszó (a régi `url` / `key` mező) |
-| Piper | ezen a gépen | hangmodellek mappája (alapból `voices\`, `.onnx` + `.onnx.json`) |
-| Windows hangjai | ezen a gépen (System.Speech, `narrator/windows_tts.ps1`) | – |
-| OpenAI-kompatibilis szerver | saját gép (Kokoro, AllTalk, openedai-speech) | cím, kulcs, modell, hangok |
-| OpenAI, ElevenLabs, Azure Speech, Google Cloud TTS | felhő | API-kulcs, modell vagy régió |
+| Választás | Hol fut | Az Útitársban | Az indító Szolgáltatások… ablakában |
+|---|---|---|---|
+| XTTS (saját szerver) | `tts-server`, a saját gépeden | – | cím, jelszó |
+| Piper | ezen a gépen | hangmodellek mappája (alapból `voices\`, `.onnx` + `.onnx.json`) | – |
+| Windows hangjai | ezen a gépen (System.Speech, `narrator/windows_tts.ps1`) | – | – |
+| OpenAI-kompatibilis szerver | saját gép (Kokoro, AllTalk, openedai-speech) | modell, hangok | cím, kulcs |
+| OpenAI, ElevenLabs, Azure Speech, Google Cloud TTS | felhő | modell | API-kulcs, Azure-nál régió |
 
-- **Felhős szolgáltatások:** a felolvasott játékszövegek a szolgáltatóhoz kerülnek. Ezért csak akkor olvasnak fel, ha a hozzájárulás-jelölő be van kapcsolva (`tts.<név>.consent`), addig az állapotsor „hozzájárulás kell” üzenetet mutat. Az OpenAI-kompatibilis szervernél ez csak akkor kell, ha a cím nem helyi hálózati.
+- **Címek és kulcsok:** a hangszerverek címét, kulcsát és az Azure-régiót a ParaFactor Board indítójának **Szolgáltatások…** ablakában kell megadni (`userdata/services.json`), és minden játék ugyanazt használja. Az Útitárs csak megmutatja a címet, és hogy van-e kulcs. A futó mesélő a következő felolvasásnál már az új értékeket használja, a „Mentés és újracsatlakozás” a kiírást is frissíti. A `narrator/settings.json` már nem tárol címet és kulcsot; a régi `url`, `key` és `tts.<név>` alatti kulcs az első mentéskor kikerül belőle. A `TTS_URL` és a `TTS_API_KEY` környezeti változót a mesélő már nem olvassa. Ehhez 26.12.24001-es vagy újabb indító kell.
+- **Felhős szolgáltatások:** a felolvasott játékszövegek a szolgáltatóhoz kerülnek. Ezért csak akkor olvasnak fel, ha a hozzájárulás-jelölő be van kapcsolva (`tts.<név>.consent`), addig az állapotsor „hozzájárulás kell” üzenetet mutat. Az OpenAI-kompatibilis szervernél ez csak akkor kell, ha a cím nem helyi hálózati. Ott a hozzájárulás az akkor megadott címre szól (`tts.openai_compat.endpoint`): ha a cím az indítóban megváltozik, újra be kell jelölni.
 - **A hangok szerverenként külön mentődnek** (`voice_profiles`), mert minden szervernek más hangnevei vannak. Visszaváltáskor a korábbi választás visszajön. Ha egy beállított hang nincs a szerveren, a beszéd-, majd a mesélőhangot, végül a szerver első hangját használja.
 - **Egynyelvű hangok** (Piper, Windows, Azure, Google): ha a választott hang nem a felolvasás nyelvén beszél, a szerver első, azonos nyelvű hangja szól. Ha nincs ilyen, marad a választott.
 - **Csak az XTTS használja** a hangtípusonkénti „temperature” értéket. A tempó mindenhol hat, a hanghatások (törp, ork, szellem…) is.

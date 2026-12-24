@@ -7,6 +7,9 @@
     openai, elevenlabs, azure, google   cloud services: the game's texts leave the PC, so they only read
                    aloud after the user's consent (settings tts[<name>]["consent"])
 
+The address, key and region of a service are not the narrator's settings: they come from the launcher's shared
+store (service_store), where every game finds the same ones.
+
 Every backend returns 16-bit PCM WAV bytes; its voice names go to the Hangok tab.
 """
 
@@ -25,6 +28,7 @@ import wave
 from pathlib import Path
 from xml.sax.saxutils import escape
 
+import service_store
 from casting import OUTPUT_SR, _ffmpeg
 
 HERE = Path(__file__).resolve().parent
@@ -98,7 +102,7 @@ class Backend:
     name = ""
     cloud = False          # the text leaves the PC
     multilingual = True    # one voice reads every language; otherwise a voice of the narration language is chosen
-    fields = ()            # (key, secret, default) shown in the settings
+    fields = ()            # (key, secret, default); url, key and region come from the launcher's store
 
     def __init__(self, cfg):
         self.cfg = cfg
@@ -108,8 +112,11 @@ class Backend:
     def needs_consent(self):
         return self.cloud
 
+    def consented(self):
+        return bool(self.cfg.get("consent"))
+
     def check_consent(self):
-        if self.needs_consent() and not self.cfg.get("consent"):
+        if self.needs_consent() and not self.consented():
             raise ConsentRequired("felhos hangszerver: a Beallitasok fulon hozzajarulas kell a felolvasashoz")
 
     def _need(self, key):
@@ -149,7 +156,7 @@ class Backend:
 
 class Xtts(Backend):
     name = "xtts"
-    fields = (("url", False, "http://10.20.10.105:8020"), ("key", True, ""))
+    fields = (("url", False, "http://127.0.0.1:8020"), ("key", True, ""))
     can_stream = False  # Enabled by the health check only on servers advertising the PCM endpoint.
     # These lines had invented openings with narrator_1's usual temperature.
     # A single lower value still produced an extra word on one of the two lines.
@@ -294,6 +301,10 @@ class OpenAICompat(Backend):
     def needs_consent(self):
         return not is_local_url(self._base())
 
+    def consented(self):
+        """The address is set in the launcher, so the consent names the server it was given for."""
+        return bool(self.cfg.get("consent")) and self.cfg.get("endpoint") == self._base()
+
     def _headers(self):
         return {"Authorization": f"Bearer {self.cfg['key']}"} if self.cfg.get("key") else {}
 
@@ -329,6 +340,9 @@ class OpenAI(OpenAICompat):
 
     def needs_consent(self):
         return True
+
+    def consented(self):
+        return bool(self.cfg.get("consent"))
 
     def _headers(self):
         return {"Authorization": f"Bearer {self._need('key')}"}
@@ -451,12 +465,14 @@ BACKENDS = {cls.name: cls for cls in (Xtts, Piper, WindowsVoices, OpenAICompat, 
 
 
 def config(settings, name=None):
-    """Settings of a backend with the defaults filled in; XTTS keeps its old url / key fields."""
+    """Settings of a backend with the defaults filled in, and its address, key and region from the launcher's store."""
     name = name if name in BACKENDS else (settings.tts_backend if settings.tts_backend in BACKENDS else "xtts")
     cfg = {key: default for key, _secret, default in BACKENDS[name].fields}
-    cfg.update({k: v for k, v in (settings.tts.get(name) or {}).items() if v not in (None, "")})
-    if name == "xtts":
-        cfg["url"], cfg["key"] = settings.url or cfg["url"], settings.key
+    cfg.update({k: v for k, v in (settings.tts.get(name) or {}).items()
+                if v not in (None, "") and k not in service_store.SHARED})
+    for key in service_store.SHARED:
+        if key in cfg:
+            cfg[key] = service_store.value(name, key, cfg[key])
     return name, cfg
 
 

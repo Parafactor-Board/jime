@@ -6,7 +6,6 @@
 import argparse
 import io
 import json
-import os
 import sys
 import urllib.request
 import wave
@@ -14,6 +13,7 @@ from pathlib import Path
 
 import numpy as np
 
+import service_store
 from text_clean import message_segments
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -40,13 +40,14 @@ def tts(url, key, text, voice, temperature):
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser()
-    ap.add_argument("--url", default=os.environ.get("TTS_URL", "http://10.20.10.105:8020"))
-    ap.add_argument("--key", default=os.environ.get("TTS_API_KEY", ""))
+    ap.add_argument("--url", default=service_store.value("xtts", "url", "http://127.0.0.1:8020"))
     ap.add_argument("--voice", default="narrator")
     ap.add_argument("--speech-voice", default="", help="separate voice for character speech")
     ap.add_argument("--keys", default=DEFAULT_KEYS)
     args = ap.parse_args()
 
+    # the launcher's key is for the launcher's address only, never for one typed on the command line
+    key = service_store.value("xtts", "key") if args.url == service_store.value("xtts", "url") else ""
     rows = load()
     pieces, sr, prev_kind = [], 24000, None
     for loc_key in args.keys.split(","):
@@ -54,7 +55,7 @@ def main():
             voice = args.speech_voice if seg.kind == "speech" and args.speech_voice else args.voice
             temperature = 0.75 if seg.kind == "speech" else 0.65
             print(f"[{seg.kind[:5]}:{voice}] {seg.text}")
-            sr, pcm = tts(args.url, args.key, seg.text, voice, temperature)
+            sr, pcm = tts(args.url, key, seg.text, voice, temperature)
             if pieces:
                 gap = GAP_S["same" if seg.kind == prev_kind else "change"]
                 pieces.append(np.zeros(int(sr * gap), dtype=np.int16))

@@ -1,10 +1,11 @@
 """Narrator settings shared by the engine and the GUI; persisted to narrator/settings.json."""
 
 import json
-import os
 import threading
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
+
+from service_store import SHARED
 
 SETTINGS_FILE = Path(__file__).resolve().parent / "settings.json"
 DEFAULT_EVENTS_DIR = r"C:\Program Files (x86)\Steam\steamapps\common\Journeys in Middle-earth\BepInEx\jime_events"
@@ -12,8 +13,6 @@ DEFAULT_EVENTS_DIR = r"C:\Program Files (x86)\Steam\steamapps\common\Journeys in
 
 @dataclass
 class Settings:
-    url: str = os.environ.get("TTS_URL", "http://10.20.10.105:8020")
-    key: str = os.environ.get("TTS_API_KEY", "")
     events_dir: str = DEFAULT_EVENTS_DIR
     narrator_voice: str = "narrator"
     speech_voice: str = "narrator_1"
@@ -48,8 +47,10 @@ class Settings:
     map_spin: float = 0.0          # Godot 3D view, battle: camera turn around the boards, degrees
     dev_mode: bool = False         # developer views, e.g. outlines of the still hidden tiles on the map
     types: dict = field(default_factory=dict)  # voice type -> {"voice": str, "effect": str|None}
-    tts_backend: str = "xtts"      # tts_backends.BACKENDS key; XTTS keeps its settings in url / key
-    tts: dict = field(default_factory=dict)  # backend -> its fields, cloud ones also "consent": bool
+    tts_backend: str = "xtts"      # tts_backends.BACKENDS key
+    # backend -> its own fields (model, voices, models_dir) and "consent": bool; the address, key and region of a
+    # service are the launcher's (service_store), so older files that still hold them lose them at the next save
+    tts: dict = field(default_factory=dict)
     voice_profiles: dict = field(default_factory=dict)  # backend -> the voice choices kept while another is active
 
     _lock = threading.Lock()
@@ -77,8 +78,8 @@ class Settings:
                     setattr(s, k, v)
         if s.map_quality_3d not in ("fast", "balanced", "high"):
             s.map_quality_3d = "balanced"
-        if not s.key:
-            s.key = os.environ.get("TTS_API_KEY", "")
+        s.tts = {name: {k: v for k, v in cfg.items() if k not in SHARED}
+                 for name, cfg in s.tts.items() if isinstance(cfg, dict)} if isinstance(s.tts, dict) else {}
         return s
 
     def save(self, path=SETTINGS_FILE):

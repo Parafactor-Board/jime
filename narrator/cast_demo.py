@@ -5,7 +5,6 @@
 
 import argparse
 import io
-import os
 import sys
 import wave
 from pathlib import Path
@@ -48,14 +47,10 @@ def pcm_of(wav):
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser()
-    ap.add_argument("--url", default=os.environ.get("TTS_URL", "http://10.20.10.105:8020"))
-    ap.add_argument("--key", default=os.environ.get("TTS_API_KEY", ""))
     ap.add_argument("--types", default=",".join(t for t in VOICE_TYPES if t != "mesélő"))
     args = ap.parse_args()
 
-    settings = Settings.load()
-    settings.url, settings.key = args.url, args.key or settings.key
-    tts = TtsClient(settings)
+    tts = TtsClient(Settings.load())   # the voice server chosen in the Companion, its address from the launcher
     available = set(tts.voices())
     types = [t for t in args.types.split(",") if t in VOICE_TYPES]
     lines = find_lines(load(), set(types))

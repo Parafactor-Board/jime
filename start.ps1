@@ -9,12 +9,17 @@ $root = $PSScriptRoot
 # a keretprogram gyokere (kozos .venv): a keret adja at, kulonben ket szinttel feljebb
 $base = if ($env:KERET_ROOT) { $env:KERET_ROOT } else { (Resolve-Path "$root\..\..").Path }
 $python = Join-Path $base ".venv\Scripts\python.exe"
-if (-not $env:TTS_URL) { $env:TTS_URL = "http://10.20.10.105:8020" }
-# a hangszerver kulcsa a narrator\settings.json-ban (nincs a taroloban) vagy a TTS_API_KEY kornyezeti valtozoban
-
-Write-Host "Hangszerver ellenorzese: $env:TTS_URL"
+# A hangszerver cime es kulcsa a keretprogram kozos taroloja (userdata\services.json, az indito Szolgaltatasok ablaka).
+# A kulcsot a meselo olvassa ki, ide csak a cim kell az ellenorzeshez.
+$ttsUrl = "http://127.0.0.1:8020"
 try {
-    $health = Invoke-RestMethod -Uri "$env:TTS_URL/health" -TimeoutSec 5
+    $shared = Get-Content (Join-Path $base "userdata\services.json") -Raw -Encoding UTF8 -ErrorAction Stop | ConvertFrom-Json
+    if ($shared.xtts.url) { $ttsUrl = $shared.xtts.url }
+} catch {}
+
+Write-Host "Hangszerver ellenorzese: $ttsUrl"
+try {
+    $health = Invoke-RestMethod -Uri "$ttsUrl/health" -TimeoutSec 5
     Write-Host ("  rendben ({0}), hangok: {1}" -f $health.device, ($health.voices -join ", "))
 } catch {
     Write-Host "  NEM ELERHETO - inditsd el a szerveren: docker compose up -d" -ForegroundColor Yellow

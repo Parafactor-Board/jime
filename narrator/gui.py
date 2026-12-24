@@ -22,6 +22,7 @@ import tts_backends
 from casting import EFFECTS, VOICE_TYPES
 from jime_narrator import LOG_HOOKS, SPEAKING_HOOKS, Engine, Follower, set_auto_continue, set_device_volume
 from map_view import MapWindow, parse_geometry
+from service_store import SHARED
 from settings import Settings
 from text_clean import message_segments
 from tts_backends import BACKENDS
@@ -70,6 +71,8 @@ BACKEND_TITLES = {
 }
 FIELD_TITLES = {"url": _("Hangszerver címe"), "key": _("Jelszó / API-kulcs"), "model": _("Modell"),
                 "voices": _("Hangok (vesszővel)"), "region": _("Régió"), "models_dir": _("Hangmodellek mappája")}
+SHARED_NOTE = _("A címet, a kulcsot és a régiót a ParaFactor Board indítójának Szolgáltatások… ablakában adhatod meg, "
+                "minden játék ugyanazt használja.")
 CLOUD_NOTE = _("Felhős szolgáltatás: a felolvasott játékszövegek a szolgáltatóhoz kerülnek. Csak a lenti hozzájárulás "
                "után olvas fel.")
 BACKEND_NOTES = {
@@ -984,17 +987,26 @@ class App:
         cls = BACKENDS[name]
         self.backend_vars = {}
         row = 0
+        shared = False
         for key, secret, _default in cls.fields:
-            var = tk.StringVar(value=cfg.get(key, ""))
-            self.backend_vars[key] = var
             ctk.CTkLabel(self.backend_box, text=FIELD_TITLES[key]).grid(row=row, column=0, sticky="w", pady=3)
-            ctk.CTkEntry(self.backend_box, textvariable=var, show="*" if secret else "").grid(
-                row=row, column=1, sticky="ew", padx=8, pady=3)
+            if key in SHARED:   # the launcher's: shown, not edited here, and a key is never shown
+                shared = True
+                value = cfg.get(key, "")
+                if secret:
+                    value = _("megadva") if value else _("nincs megadva")
+                ctk.CTkLabel(self.backend_box, text=value, anchor="w").grid(
+                    row=row, column=1, sticky="ew", padx=8, pady=3)
+            else:
+                var = tk.StringVar(value=cfg.get(key, ""))
+                self.backend_vars[key] = var
+                ctk.CTkEntry(self.backend_box, textvariable=var).grid(row=row, column=1, sticky="ew", padx=8, pady=3)
             row += 1
-        note(self.backend_box, BACKEND_NOTES[name], wrap=580).grid(row=row, column=1, sticky="w", padx=8, pady=(0, 4))
+        text = BACKEND_NOTES[name] + (" " + SHARED_NOTE if shared else "")
+        note(self.backend_box, text, wrap=580).grid(row=row, column=1, sticky="w", padx=8, pady=(0, 4))
         row += 1
         if cls.cloud or name == "openai_compat":
-            self.consent_var = tk.BooleanVar(value=bool(cfg.get("consent")))
+            self.consent_var = tk.BooleanVar(value=tts_backends.create(name, cfg).consented())
             ctk.CTkCheckBox(self.backend_box, variable=self.consent_var, command=self.on_consent,
                             text=_("Hozzájárulok, hogy a felolvasandó játékszövegek ehhez a szolgáltatáshoz kerüljenek.")
                             ).grid(row=row, column=1, sticky="w", padx=8, pady=3)
@@ -1009,7 +1021,12 @@ class App:
         self.append_log(_("hangszerver: {name}").format(name=BACKEND_TITLES[name]))
 
     def on_consent(self):
-        self.s.tts.setdefault(self.s.tts_backend, {})["consent"] = bool(self.consent_var.get())
+        own = self.s.tts.setdefault(self.s.tts_backend, {})
+        own["consent"] = bool(self.consent_var.get())
+        if self.s.tts_backend == "openai_compat":   # the consent is for the server named in the launcher right now
+            name, cfg = tts_backends.config(self.s)
+            own["endpoint"] = tts_backends.create(name, cfg)._base() if own["consent"] else ""
+            self.fill_backend_box()   # show the address the consent was just given for
         self.s.save()
         self.health_check()
 
@@ -1020,14 +1037,13 @@ class App:
 
     def apply_connection(self):
         values = {key: var.get().strip() for key, var in self.backend_vars.items()}
-        if self.s.tts_backend == "xtts":
-            self.s.url, self.s.key = values["url"], values["key"]
-        else:
+        if values:
             self.s.tts.setdefault(self.s.tts_backend, {}).update(values)
         if self.dir_var.get().strip() != self.s.events_dir:
             self.s.events_dir = self.dir_var.get().strip()
             self.engine.follower = Follower(self.s.events_dir)
         self.s.save()
+        self.fill_backend_box()   # the address and key may have changed in the launcher meanwhile
         self._reconnect()
         self.append_log(_("beállítások mentve"))
 
